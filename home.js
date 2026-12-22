@@ -1,0 +1,161 @@
+/* Home page: Blueprint-to-Reality scroll story (GSAP ScrollTrigger) and the lazy 3D house explorer (Three.js). */
+(() => {
+  const { $, $$, reduce, R } = window.HB || { $: s => document.querySelector(s), $$: s => [...document.querySelectorAll(s)] };
+  const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
+  const GSAP = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js';
+  const ST = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js';
+  const THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+
+  /* ================= Blueprint to Reality ================= */
+  const sec = $('#blueprint'), stage = $('#b2r-stage');
+  if (sec && stage) {
+    const steps = $$('#b2r-steps li'), tag = $('#b2r-tag'), photo = $('.photo', stage);
+    const setStep = i => {
+      steps.forEach((s, k) => s.classList.toggle('on', k <= i));
+      tag.textContent = i >= 5 ? 'Completed Hayat Builder project' : 'Conceptual model';
+    };
+    const finalState = () => { sec.classList.add('static'); photo.style.opacity = 1; setStep(5); };
+    if (reduce) finalState();
+    else {
+      Promise.all([load(GSAP)]).then(() => load(ST)).then(() => {
+        const { gsap, ScrollTrigger } = window; gsap.registerPlugin(ScrollTrigger);
+        const lines = $$('#b-lines .s', stage);
+        lines.forEach(p => { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L; });
+        const mm = gsap.matchMedia();
+        const build = () => {
+          const tl = gsap.timeline({ defaults: { ease: 'none' } });
+          tl.to(lines, { strokeDashoffset: 0, duration: 1, stagger: .05 })
+            .from('#b-lines text', { opacity: 0, duration: .3 }, '<.4')
+            .from('#b-found rect', { scaleY: 0, transformOrigin: '50% 100%', duration: .7, stagger: .1 })
+            .from('#b-walls rect', { scaleY: 0, transformOrigin: '50% 100%', duration: 1, stagger: .15 })
+            .from('#b-roof > *', { y: -70, opacity: 0, duration: .8, stagger: .06 })
+            .from('#b-win > *', { opacity: 0, duration: .5, stagger: .03 }, '<.3')
+            .from('#b-site > *', { opacity: 0, duration: .5 })
+            .to('#b-lines', { opacity: .25, duration: .4 }, '<')
+            .fromTo(photo, { opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', duration: 1.1 })
+            .to({}, { duration: .3 });
+          const marks = [0, .2, .33, .5, .68, .86];
+          return tl.eventCallback('onUpdate', () => { const p = tl.progress(); let i = 0; marks.forEach((m, k) => { if (p >= m) i = k; }); setStep(i); });
+        };
+        mm.add('(min-width: 901px)', () => {
+          sec.style.height = '320vh';
+          const pin = $('.pin', sec); pin.style.position = 'sticky'; pin.style.top = '0';
+          ScrollTrigger.create({ trigger: sec, start: 'top top', end: 'bottom bottom', scrub: .6, animation: build() });
+          return () => { sec.style.height = ''; pin.style.position = ''; };
+        });
+        mm.add('(max-width: 900px)', () => {
+          ScrollTrigger.create({ trigger: stage, start: 'top 85%', end: 'bottom 25%', scrub: .5, animation: build() });
+        });
+        setStep(0);
+      }).catch(finalState);
+    }
+  }
+
+  /* ================= 3D house explorer ================= */
+  const vp = $('#x3d-vp'), btn = $('#x3d-load'), side = $('#x3d-side'), list = $('#x3d-list');
+  if (!vp) return;
+  const HS = [
+    { n: 'New house construction', p: [2, 5.2, 4.1], url: 'services/new-house-construction.html', d: 'Custom residential construction and the development of new homes, from foundation to finished exterior.' },
+    { n: 'House extensions', p: [3, 3.9, -7.1], url: 'services/extensions.html', d: 'Expand existing residential and commercial properties with space that ties into the original structure.' },
+    { n: 'Roofing & structure', p: [2, 9.2, 0], url: 'services/new-house-construction.html', d: 'Framing, roof structure and structural elements are part of our new home and addition work.' },
+    { n: 'Concrete driveways', p: [-5, .3, 9.5], url: 'services/concrete-driveways.html', d: 'Durable concrete driveways, including stamped and decorative finishes where available.' },
+    { n: 'Sidewalks', p: [3.6, .3, 9], url: 'services/sidewalk-installation.html', d: 'Safe and functional concrete walkways for residential and commercial properties.' },
+    { n: 'Renovations & additions', p: [-5, 4.1, 3.6], url: 'services/renovations-additions.html', d: 'Property improvements, structural additions and renovations.' },
+  ];
+  let active = -1, select = () => {};
+  const showInfo = i => {
+    active = i; const h = HS[i];
+    side.innerHTML = `<p class="kicker" style="margin:0">Marker ${i + 1} of ${HS.length}</p><h3>${h.n}</h3><p style="color:rgba(246,242,233,.8)">${h.d}</p>
+      <div class="row"><a class="btn btn-gold" href="${R}${h.url}">Discover service <span class="ar" aria-hidden="true">→</span></a><a class="btn btn-line" href="${R}free-estimate.html">Request an estimate</a></div>
+      <div class="chips" id="x3d-list" style="margin-top:10px"></div>`;
+    renderList(); $$('.hs', vp).forEach((b, k) => b.setAttribute('aria-pressed', k === i)); select(i);
+  };
+  const renderList = () => {
+    const l = $('#x3d-list'); if (!l) return;
+    l.innerHTML = HS.map((h, i) => `<button class="chip" type="button" style="color:var(--ivory);border-color:var(--line-d)" aria-pressed="${i === active}" data-i="${i}">${i + 1}. ${h.n}</button>`).join('');
+    l.onclick = e => { const b = e.target.closest('[data-i]'); if (b) showInfo(+b.dataset.i); };
+  };
+  renderList();
+
+  btn && btn.addEventListener('click', () => {
+    btn.disabled = true; btn.firstChild.textContent = 'Loading 3D model… ';
+    load(THREE_SRC).then(start).catch(() => { btn.disabled = false; btn.firstChild.textContent = '3D could not load. Try again '; });
+  });
+
+  function start() {
+    const T = window.THREE;
+    $('.poster', vp).remove();
+    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
+    vp.prepend(renderer.domElement);
+    renderer.domElement.setAttribute('aria-label', 'Interactive 3D model of a house. Drag to rotate, use the plus and minus buttons to zoom.');
+    renderer.domElement.setAttribute('role', 'img');
+    const scene = new T.Scene();
+    const cam = new T.PerspectiveCamera(38, 4 / 3, .1, 200);
+    scene.add(new T.HemisphereLight(0xfff8ee, 0x24392f, .75));
+    const sun = new T.DirectionalLight(0xffffff, .95); sun.position.set(14, 22, 16); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); scene.add(sun);
+    const M = c => new T.MeshStandardMaterial({ color: c, roughness: .88, metalness: .02 });
+    const mats = { ground: M(0x3d5a48), stone: M(0x8e8a80), wall: M(0xeeece5), roof: M(0x2a2f31), win: new T.MeshStandardMaterial({ color: 0x1b2627, roughness: .25, metalness: .4 }), conc: M(0xb9b6ad), ext: M(0xe3e9df) };
+    const box = (w, h, d, m, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
+    const gable = (w, h, len, m, x, y, z, rotY = 0) => {
+      const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.lineTo(-w / 2, 0);
+      const g = new T.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2);
+      const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = rotY; o.castShadow = o.receiveShadow = true; scene.add(o); return o;
+    };
+    box(46, .2, 46, mats.ground, 0, -.1, 0);
+    box(15.4, .7, 9.4, mats.stone, -.3, .35, 0);                // foundation / stone base
+    box(9.6, 5.6, 8.6, mats.wall, 2.2, 3.5, 0);                 // main two-story body
+    box(4.8, 3.2, 7.6, mats.wall, -5.2, 2.3, .4);               // garage wing
+    gable(9.4, 3, 10.4, mats.roof, 2.2, 6.3, 0, Math.PI / 2);   // main roof (ridge along z)
+    gable(8.4, 2.4, 5.4, mats.roof, -5.2, 3.9, .4, Math.PI / 2 * 0 + Math.PI / 2);
+    gable(4.6, 2.2, 1.2, mats.wall, 0, 6.3, 4.7);               // front gables
+    gable(4.6, 2.2, 1.2, mats.wall, 4.4, 6.3, 4.7);
+    gable(5.2, 2.5, 1.4, mats.roof, 0, 6.25, 4.75); gable(5.2, 2.5, 1.4, mats.roof, 4.4, 6.25, 4.75);
+    box(5.4, 3.2, 4.2, mats.ext, 3, 2.3, -6.3);                 // rear extension
+    gable(6, 1.8, 4.6, mats.roof, 3, 3.9, -6.3);
+    // windows & doors on the front (z = 4.31)
+    [[-.6, 5.3, 1.6, 1.3], [1, 5.3, 1, 1.3], [3.6, 5.3, 1.2, 1.3], [5.2, 5.3, 1.2, 1.3], [-.6, 2.6, 1.6, 1.6], [4.6, 2.6, 2.4, 1.6], [2.1, 2.3, 1, 2.4]].forEach(([x, y, w, h]) => box(w, h, .1, mats.win, x, y, 4.33));
+    box(3.4, 2.4, .1, mats.win, -5.2, 1.9, 4.23);               // garage door
+    box(.9, .9, .1, mats.win, 0, 7.3, 5.36); box(.9, .9, .1, mats.win, 4.4, 7.3, 5.36);
+    box(4.2, .06, 11, mats.conc, -5.2, .03, 9.6);               // driveway
+    box(1.5, .06, 4.6, mats.conc, 2.1, .03, 6.6);               // front walk
+    box(46, .07, 1.8, mats.conc, 0, .035, 13.4);                // public sidewalk
+    [0, 1, 2].forEach(i => box(2.2 - i * .4, .25, .5, mats.stone, 2.1, .12 + i * .25, 4.9 - i * .45)); // steps
+
+    // hotspots (HTML buttons positioned from 3D points)
+    const pts = HS.map(h => new T.Vector3(...h.p));
+    HS.forEach((h, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'hs'; b.textContent = i + 1; b.setAttribute('aria-label', `${i + 1}: ${h.n}`); b.setAttribute('aria-pressed', 'false'); b.onclick = () => showInfo(i); vp.append(b); });
+    const hsEls = $$('.hs', vp);
+
+    // camera orbit, render on demand
+    let th = .65, ph = 1.08, rad = 36, tgt = new T.Vector3(0, 3, 1.5), goal = null;
+    const resize = () => { const w = vp.clientWidth, h = vp.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); draw(); };
+    function draw() {
+      cam.position.set(tgt.x + rad * Math.sin(ph) * Math.sin(th), tgt.y + rad * Math.cos(ph), tgt.z + rad * Math.sin(ph) * Math.cos(th));
+      cam.lookAt(tgt); renderer.render(scene, cam);
+      const w = vp.clientWidth, h = vp.clientHeight;
+      pts.forEach((p, i) => { const v = p.clone().project(cam); hsEls[i].style.left = ((v.x + 1) / 2 * w) + 'px'; hsEls[i].style.top = ((1 - v.y) / 2 * h) + 'px'; hsEls[i].style.display = v.z < 1 ? '' : 'none'; });
+    }
+    let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (goal) { th += (goal.th - th) * .12; ph += (goal.ph - ph) * .12; rad += (goal.rad - rad) * .12; if (Math.abs(goal.th - th) + Math.abs(goal.rad - rad) < .01) goal = null; else req(); } draw(); }); };
+    const clamp = () => { ph = Math.min(1.45, Math.max(.35, ph)); rad = Math.min(60, Math.max(16, rad)); };
+    let drag = null;
+    vp.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY }; vp.setPointerCapture(e.pointerId); goal = null; });
+    vp.addEventListener('pointermove', e => { if (!drag) return; th -= (e.clientX - drag.x) * .008; ph -= (e.clientY - drag.y) * .006; drag = { x: e.clientX, y: e.clientY }; clamp(); req(); });
+    vp.addEventListener('pointerup', () => drag = null);
+    vp.addEventListener('wheel', e => { e.preventDefault(); rad += e.deltaY * .02; clamp(); req(); }, { passive: false });
+    vp.tabIndex = 0;
+    vp.addEventListener('keydown', e => { const k = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (k) { e.preventDefault(); th += k[0]; ph += k[1]; clamp(); req(); } });
+    const ctl = document.createElement('div'); ctl.className = 'ctl';
+    ctl.innerHTML = '<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button><button type="button" aria-label="Reset view">⟲</button>';
+    vp.append(ctl);
+    const [zi, zo, rs] = $$('button', ctl);
+    zi.onclick = () => { goal = { th, ph, rad: Math.max(16, rad - 6) }; req(); };
+    zo.onclick = () => { goal = { th, ph, rad: Math.min(60, rad + 6) }; req(); };
+    rs.onclick = () => { goal = { th: .65, ph: 1.08, rad: 36 }; req(); };
+    select = i => { const p = pts[i]; let a = Math.atan2(p.x - tgt.x, p.z - tgt.z); while (a - th > Math.PI) a -= 2 * Math.PI; while (th - a > Math.PI) a += 2 * Math.PI; goal = { th: a, ph: HS[i].p[1] > 8 ? .7 : 1.1, rad: 30 }; req(); };
+    new ResizeObserver(resize).observe(vp); resize();
+    showInfo(0);
+  }
+})();

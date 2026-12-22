@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /client-dashboard
+Disallow: /client-login
+
+Sitemap: https://hayatbuilderllc.com/sitemap.xml

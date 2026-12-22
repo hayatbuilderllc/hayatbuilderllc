@@ -1,0 +1,68 @@
+/* Hayat Builder LLC — motion & UX layer (loads after site.css). Every effect is disabled for reduced-motion. */
+@media (prefers-reduced-motion:no-preference){
+  html{scroll-behavior:smooth}
+  /* page enter / leave */
+  html.js body{animation:pgin .6s var(--ease) both}
+  html.leaving body{opacity:0;transform:translateY(-10px);transition:opacity .26s ease,transform .26s ease}
+  @keyframes pgin{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  /* header hides on scroll down, returns on scroll up */
+  .hdr.hide{transform:translateY(-102%)}
+
+  /* images fade in once loaded */
+  .mo img.lz{opacity:0;transform:scale(1.03)}
+  .mo img{transition:opacity .7s var(--ease),transform .9s var(--ease)}
+
+  /* hero image follows the pointer slightly */
+  .mo [data-parallax] img{transform:translate3d(calc(var(--hx,0)*1px),calc(var(--hy,0)*1px),0) scale(1.07);transition:transform .9s var(--ease)}
+
+  /* cards: lift + spotlight */
+  .mo .svc,.mo .pcard,.mo .it{position:relative;isolation:isolate;transition:translate .45s var(--ease),box-shadow .45s var(--ease),border-color .3s,opacity .8s var(--ease),transform .8s var(--ease)}
+  .mo .svc:hover,.mo .pcard:hover,.mo .it:hover{translate:0 -6px;box-shadow:0 28px 50px -26px rgba(6,26,20,.55)}
+  .spot{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;transition:opacity .35s;
+    background:radial-gradient(320px circle at var(--mx,50%) var(--my,50%),rgba(213,173,98,.2),transparent 62%)}
+  .svc:hover .spot,.pcard:hover .spot,.it:hover .spot{opacity:1}
+  .pcard img,.svc img{transition:transform 1s var(--ease)}
+  .pcard:hover img,.svc:hover img{transform:scale(1.06)}
+
+  /* buttons: arrows nudge, ripple, magnetic return */
+  .btn,.hdr .call{transition:translate .35s var(--ease),color .3s,border-color .3s}
+  .btn .ar,.link .ar,.btn svg,.link svg{transition:transform .35s var(--ease)}
+  .btn:hover .ar,.link:hover .ar,.btn:hover svg,.link:hover svg{transform:translateX(5px)}
+  .btn{overflow:hidden}
+  .ripple{position:absolute;border-radius:50%;pointer-events:none;background:rgba(255,255,255,.45);transform:scale(0);animation:rip .7s ease-out forwards}
+  @keyframes rip{to{transform:scale(1);opacity:0}}
+
+  /* attention pulse on the main CTA in the header */
+  .hdr .btn-gold{animation:glow 3.6s ease-in-out 2s infinite}
+  @keyframes glow{0%,100%{box-shadow:0 0 0 0 rgba(213,173,98,0)}50%{box-shadow:0 0 0 9px rgba(213,173,98,.16)}}
+
+  /* kicker lines draw in */
+  .kicker::before{transform-origin:left;animation:draw .9s var(--ease) both}
+  @keyframes draw{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+}
+
+/* form polish (static, safe for everyone) */
+input,select,textarea{transition:border-color .25s,box-shadow .25s,background-color .25s}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);box-shadow:0 0 0 4px rgba(213,173,98,.25)}
+.wiz .step.on{animation:stepin .55s var(--ease) both}
+@keyframes stepin{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.wiz .step.on{animation:none}}
+
+/* toast */
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));z-index:90;background:var(--forest);color:var(--ivory);border:1px solid var(--gold);padding:12px 20px;border-radius:4px;font-weight:600;font-size:.92rem;
+  opacity:0;translate:-50% 14px;transition:opacity .3s,translate .4s var(--ease);pointer-events:none}
+.toast.show{opacity:1;translate:-50% 0}
+
+/* mobile action bar */
+.mbar{display:none}
+@media (max-width:820px){
+  .mbar{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;position:fixed;left:0;right:0;bottom:0;z-index:55;padding:10px 14px calc(10px + env(safe-area-inset-bottom));
+    background:rgba(6,26,20,.94);backdrop-filter:blur(10px);border-top:1px solid rgba(213,173,98,.4);transform:translateY(110%);transition:transform .45s var(--ease)}
+  .mbar.show{transform:none}
+  .mbar a{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;border-radius:3px;font-weight:700;font-size:.95rem;text-decoration:none}
+  .mbar .c{border:1px solid var(--gold);color:var(--gold)}
+  .mbar .e{background:var(--gold);color:var(--forest-3)}
+  .mbar-on .helper-btn{bottom:calc(76px + env(safe-area-inset-bottom))}
+  .mbar-on .totop{bottom:calc(136px + env(safe-area-inset-bottom))}
+}
