@@ -27,13 +27,18 @@ IMG = {
     "entry": ("home-entry-portrait", "Front entry of a new home with stone steps, black railings and black double door", 510, 638),
     "garage_drive_p": ("garage-driveway-portrait", "Garage and concrete driveway of a new two-story home", 700, 875),
     "side_drive_p": ("side-driveway-portrait", "Concrete side driveway and stone retaining wall along a new home", 700, 875),
+    # Supplied by the owner on 23 December 2026. pair_a / pair_b are the same two photos cropped to line up for the slider.
+    "finished": ("home-finished", "Finished two-story white home with black windows, a stone entry, front steps and a concrete driveway", 1049, 1148),
+    "building": ("build-progress", "Two-story home under construction with scaffolding around the front and builders at work", 1327, 896),
+    "pair_a": ("build-progress", "The house under construction, with scaffolding, wrapped windows and builders at work", 1327, 896),
+    "pair_b": ("build-finished", "The finished house: white walls, black windows, stone base and a new lawn", 1327, 896),
     "garage_car_p": ("garage-car-portrait", "Garage wing and front walkway of a newly built home", 510, 638),
 }
 
 SERVICES = [
     {
         "slug": "new-house-construction", "name": "New House Construction", "icon": "house",
-        "img": "front_wide", "img2": "entry",
+        "img": "front_wide", "img2": "entry", "card": "finished",
         "short": "Custom residential construction and the development of new homes.",
         "title": "New House Construction in New Jersey | Hayat Builder LLC",
         "desc": "New home construction across New Jersey by Hayat Builder LLC, a licensed and insured general contractor. Request a free estimate.",
@@ -112,7 +117,7 @@ SERVICES = [
     },
     {
         "slug": "renovations-additions", "name": "Renovations & Additions", "icon": "tools",
-        "img": "three_q", "img2": "elevation",
+        "card": "building", "img": "three_q", "img2": "elevation",
         "short": "Property improvements, structural additions and renovations.",
         "title": "Home Renovations & Additions in New Jersey | Hayat Builder LLC",
         "desc": "Renovations, structural additions and property improvements in New Jersey by Hayat Builder LLC, a licensed and insured general contractor.",

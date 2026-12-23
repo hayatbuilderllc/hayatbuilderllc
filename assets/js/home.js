@@ -1,53 +1,55 @@
-/* Home page: Blueprint-to-Reality scroll story (GSAP ScrollTrigger) and the lazy 3D house explorer (Three.js). */
+/* Home page: Blueprint-to-Reality scroll story (plain JS, scroll-linked) and the lazy 3D house explorer (Three.js). */
 (() => {
   const { $, $$, reduce, R } = window.HB || { $: s => document.querySelector(s), $$: s => [...document.querySelectorAll(s)] };
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
-  const GSAP = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js';
-  const ST = 'https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js';
   const THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
 
   /* ================= Blueprint to Reality ================= */
   const sec = $('#blueprint'), stage = $('#b2r-stage');
   if (sec && stage) {
     const steps = $$('#b2r-steps li'), tag = $('#b2r-tag'), photo = $('.photo', stage);
+    let cur = -1;
     const setStep = i => {
-      steps.forEach((s, k) => s.classList.toggle('on', k <= i));
+      if (i === cur) return; cur = i;
+      steps.forEach((s, k) => { s.classList.toggle('on', k <= i); s.classList.toggle('cur', k === i); });
       tag.textContent = i >= 5 ? 'Completed Hayat Builder project' : 'Conceptual model';
     };
-    const finalState = () => { sec.classList.add('static'); photo.style.opacity = 1; setStep(5); };
-    if (reduce) finalState();
+    if (reduce || !('IntersectionObserver' in window)) { sec.classList.add('static'); photo.style.opacity = 1; setStep(5); }
     else {
-      Promise.all([load(GSAP)]).then(() => load(ST)).then(() => {
-        const { gsap, ScrollTrigger } = window; gsap.registerPlugin(ScrollTrigger);
-        const lines = $$('#b-lines .s', stage);
-        lines.forEach(p => { const L = p.getTotalLength(); p.style.strokeDasharray = L; p.style.strokeDashoffset = L; });
-        const mm = gsap.matchMedia();
-        const build = () => {
-          const tl = gsap.timeline({ defaults: { ease: 'none' } });
-          tl.to(lines, { strokeDashoffset: 0, duration: 1, stagger: .05 })
-            .from('#b-lines text', { opacity: 0, duration: .3 }, '<.4')
-            .from('#b-found rect', { scaleY: 0, transformOrigin: '50% 100%', duration: .7, stagger: .1 })
-            .from('#b-walls rect', { scaleY: 0, transformOrigin: '50% 100%', duration: 1, stagger: .15 })
-            .from('#b-roof > *', { y: -70, opacity: 0, duration: .8, stagger: .06 })
-            .from('#b-win > *', { opacity: 0, duration: .5, stagger: .03 }, '<.3')
-            .from('#b-site > *', { opacity: 0, duration: .5 })
-            .to('#b-lines', { opacity: .25, duration: .4 }, '<')
-            .fromTo(photo, { opacity: 0, clipPath: 'inset(0 100% 0 0)' }, { opacity: 1, clipPath: 'inset(0 0% 0 0)', duration: 1.1 })
-            .to({}, { duration: .3 });
-          const marks = [0, .2, .33, .5, .68, .86];
-          return tl.eventCallback('onUpdate', () => { const p = tl.progress(); let i = 0; marks.forEach((m, k) => { if (p >= m) i = k; }); setStep(i); });
-        };
-        mm.add('(min-width: 901px)', () => {
-          sec.style.height = '320vh';
-          const pin = $('.pin', sec); pin.style.position = 'sticky'; pin.style.top = '0';
-          ScrollTrigger.create({ trigger: sec, start: 'top top', end: 'bottom bottom', scrub: .6, animation: build() });
-          return () => { sec.style.height = ''; pin.style.position = ''; };
-        });
-        mm.add('(max-width: 900px)', () => {
-          ScrollTrigger.create({ trigger: stage, start: 'top 85%', end: 'bottom 25%', scrub: .5, animation: build() });
-        });
-        setStep(0);
-      }).catch(finalState);
+      // Each part animates over its own slice [from, to] of the scroll.
+      const parts = [];
+      const add = (sel, from, to, stagger, fn, init) => $$(sel, stage).forEach((el, i, all) => {
+        const len = (to - from) - stagger * (all.length - 1), a = from + stagger * i;
+        init && init(el); parts.push({ a, b: a + len, f: v => fn(el, v), v: -1 });
+      });
+      const grow = (el, v) => { el.style.transform = `scaleY(${v})`; };
+      const base = el => { el.style.transformBox = 'fill-box'; el.style.transformOrigin = '50% 100%'; };
+      const fadeIn = (el, v) => { el.style.opacity = v; };
+      add('#b-lines .s', 0, .24, .03, (el, v) => { el.style.strokeDashoffset = 1 - v; }, el => { el.setAttribute('pathLength', 1); el.style.vectorEffect = 'none'; el.style.strokeDasharray = 1; });
+      add('#b-lines text', .1, .2, 0, fadeIn);
+      add('#b-found rect', .24, .36, .03, grow, base);
+      add('#b-walls rect', .34, .5, .05, grow, base);
+      add('#b-roof > *', .46, .66, .015, (el, v) => { el.style.opacity = v; el.style.transform = `translateY(${(v - 1) * 70}px)`; });
+      add('#b-win > *', .6, .74, .005, fadeIn);
+      add('#b-site > *', .7, .78, 0, fadeIn);
+      add('#b-lines', .72, .8, 0, (el, v) => { el.style.opacity = 1 - v * .75; });
+      parts.push({ a: .8, b: .96, v: -1, f: v => { photo.style.opacity = v ? 1 : 0; photo.style.clipPath = `inset(0 ${100 - v * 100}% 0 0)`; } });
+      const marks = [0, .24, .36, .5, .7, .88];
+      const render = p => {
+        parts.forEach(o => { const v = Math.min(1, Math.max(0, (p - o.a) / (o.b - o.a))); if (v !== o.v) { o.v = v; o.f(v); } });
+        let i = 0; marks.forEach((m, k) => { if (p >= m) i = k; }); setStep(i);
+      };
+      let shown = 0, raf = 0, near = false;
+      const target = () => { const r = sec.getBoundingClientRect(); return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))); };
+      const loop = () => {
+        const t = target(); shown += (t - shown) * .16;
+        if (Math.abs(t - shown) < .0008) shown = t;
+        render(shown); raf = near && shown !== t ? requestAnimationFrame(loop) : 0;
+      };
+      const kick = () => { if (near && !raf) raf = requestAnimationFrame(loop); };
+      new IntersectionObserver(es => { near = es[0].isIntersecting; if (!near) { shown = target(); render(shown); } kick(); }).observe(sec);
+      addEventListener('scroll', kick, { passive: true }); addEventListener('resize', kick);
+      render(0);
     }
   }
 
@@ -55,18 +57,18 @@
   const vp = $('#x3d-vp'), btn = $('#x3d-load'), side = $('#x3d-side'), list = $('#x3d-list');
   if (!vp) return;
   const HS = [
-    { n: 'New house construction', p: [2, 5.2, 4.1], url: 'services/new-house-construction.html', d: 'Custom residential construction and the development of new homes, from foundation to finished exterior.' },
-    { n: 'House extensions', p: [3, 3.9, -7.1], url: 'services/extensions.html', d: 'Expand existing residential and commercial properties with space that ties into the original structure.' },
-    { n: 'Roofing & structure', p: [2, 9.2, 0], url: 'services/new-house-construction.html', d: 'Framing, roof structure and structural elements are part of our new home and addition work.' },
-    { n: 'Concrete driveways', p: [-5, .3, 9.5], url: 'services/concrete-driveways.html', d: 'Durable concrete driveways, including stamped and decorative finishes where available.' },
-    { n: 'Sidewalks', p: [3.6, .3, 9], url: 'services/sidewalk-installation.html', d: 'Safe and functional concrete walkways for residential and commercial properties.' },
-    { n: 'Renovations & additions', p: [-5, 4.1, 3.6], url: 'services/renovations-additions.html', d: 'Property improvements, structural additions and renovations.' },
+    { n: 'New house construction', p: [2, 5.2, 4.1], url: 'services/new-house-construction', d: 'Custom residential construction and the development of new homes, from foundation to finished exterior.' },
+    { n: 'House extensions', p: [3, 3.9, -7.1], url: 'services/extensions', d: 'Expand existing residential and commercial properties with space that ties into the original structure.' },
+    { n: 'Roofing & structure', p: [2, 9.2, 0], url: 'services/new-house-construction', d: 'Framing, roof structure and structural elements are part of our new home and addition work.' },
+    { n: 'Concrete driveways', p: [-5, .3, 9.5], url: 'services/concrete-driveways', d: 'Durable concrete driveways, including stamped and decorative finishes where available.' },
+    { n: 'Sidewalks', p: [3.6, .3, 9], url: 'services/sidewalk-installation', d: 'Safe and functional concrete walkways for residential and commercial properties.' },
+    { n: 'Renovations & additions', p: [-5, 4.1, 3.6], url: 'services/renovations-additions', d: 'Property improvements, structural additions and renovations.' },
   ];
   let active = -1, select = () => {};
   const showInfo = i => {
     active = i; const h = HS[i];
     side.innerHTML = `<p class="kicker" style="margin:0">Marker ${i + 1} of ${HS.length}</p><h3>${h.n}</h3><p style="color:rgba(246,242,233,.8)">${h.d}</p>
-      <div class="row"><a class="btn btn-gold" href="${R}${h.url}">Discover service <span class="ar" aria-hidden="true">→</span></a><a class="btn btn-line" href="${R}free-estimate.html">Request an estimate</a></div>
+      <div class="row"><a class="btn btn-gold" href="${R}${h.url}">Discover service <span class="ar" aria-hidden="true">→</span></a><a class="btn btn-line" href="${R}free-estimate">Request an estimate</a></div>
       <div class="chips" id="x3d-list" style="margin-top:10px"></div>`;
     renderList(); $$('.hs', vp).forEach((b, k) => b.setAttribute('aria-pressed', k === i)); select(i);
   };

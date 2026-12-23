@@ -1,6 +1,7 @@
 /* Estimate builder, consultation booking and quick contact.
-   If HB_CONFIG.formEndpoint is set, requests are POSTed there (with retry).
-   If not, nothing is pretended: the visitor gets a reference and sends it by email or WhatsApp. */
+   Submitting opens WhatsApp to HB_CONFIG.whatsapp with the details already written. The visitor
+   still presses send there, so the page never claims a message was delivered.
+   If HB_CONFIG.formEndpoint is also set, the same request is POSTed there (with retry). */
 (() => {
   const { $, $$, esc, C, R } = window.HB;
   const TZ = 'America/New_York';
@@ -14,11 +15,19 @@
   };
   const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
   const isPhone = v => v.replace(/\D/g, '').length >= 10;
-  const spam = form => { const hp = $('.hp', form); return (hp && hp.value) || Date.now() - loadedAt < 3000; };
+  const spam = form => { const hp = $('.hp', form); return (hp && hp.value) || (C.formEndpoint && Date.now() - loadedAt < 3000); };
 
   /* Shared submit: real endpoint with retry, or an honest hand-off. */
-  async function submit({ kind, reference, fields, files = [], out, summary, onSent }) {
+  async function submit({ kind, reference, fields, files = [], out, summary, onSent, retry }) {
     out.innerHTML = '';
+    const text = `*${kind}*\nRef: ${reference}\n\n${summary}${files.length ? `\n\nI have ${files.length} photo(s) or plan(s) to attach here.` : ''}`;
+    const wa = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(text)}`;
+    // Must run inside the click, or browsers block the new tab. If it is blocked anyway, use this tab.
+    if (!retry) {
+      window.HB.track('whatsapp_open', { form: kind });
+      const w = window.open(wa, '_blank');
+      if (w) { try { w.opener = null; } catch (e) {} } else if (!C.formEndpoint) location.href = wa;
+    }
     if (C.formEndpoint) {
       const fd = new FormData();
       fd.append('kind', kind); fd.append('reference', reference);
@@ -35,17 +44,17 @@
         } catch (e) { if (attempt < 3) await new Promise(ok => setTimeout(ok, attempt * 1200)); }
       }
       out.innerHTML = `<div class="status bad" role="alert"><b>We couldn't send your request.</b> Your details are still here. <button class="btn btn-dark" type="button" data-retry style="margin-top:10px">Try again</button><p style="margin:10px 0 0">Or call ${'(732) 642-9879'} and quote reference <b>${esc(reference)}</b>.</p></div>`;
-      $('[data-retry]', out).onclick = () => submit({ kind, reference, fields, files, out, summary, onSent });
+      $('[data-retry]', out).onclick = () => submit({ kind, reference, fields, files, out, summary, onSent, retry: true });
       return false;
     }
-    // No backend connected: do not claim it was sent.
+    // The visitor has to press send in WhatsApp, so do not claim it was delivered.
     const subject = encodeURIComponent(`${kind} ${reference}`);
     const body = encodeURIComponent(summary + (files.length ? `\n\nI have ${files.length} file(s) to share and will attach them to this email.` : ''));
-    const wa = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(`${kind} ${reference}\n\n${summary}`)}`;
-    out.innerHTML = `<div class="status" role="status"><p><b>Almost done: your request has not been sent yet.</b> Online submission is not connected on this website yet. Send it to Hayat Builder with one of these options. Your reference is <span class="ref">${esc(reference)}</span>.</p>
-      <div class="row"><a class="btn btn-dark" href="mailto:info@hayatbuilderllc.com?subject=${subject}&body=${body}">Send by email</a><a class="btn btn-ghost" href="${wa}" target="_blank" rel="noopener">Send by WhatsApp</a><button class="btn btn-ghost" type="button" data-copy>Copy details</button></div>
-      <p class="muted" style="margin:12px 0 0;font-size:.88rem">Email: info@hayatbuilderllc.com · Phone / WhatsApp: (732) 642-9879</p></div>`;
-    $('[data-copy]', out).onclick = e => navigator.clipboard?.writeText(`${kind} ${reference}\n\n${summary}`).then(() => e.target.textContent = 'Copied', () => e.target.textContent = 'Copy not allowed here');
+    out.innerHTML = `<div class="status" role="status"><p><b>One last step: press send in WhatsApp.</b> We opened a chat with Hayat Builder and wrote your details for you. Your reference is <b>${esc(reference)}</b>.</p>
+      ${files.length ? '<p>WhatsApp links cannot carry files, so please attach your photos or plans in the chat.</p>' : ''}
+      <div class="row"><a class="btn btn-wa" href="${wa}" target="_blank" rel="noopener">Open WhatsApp again</a><a class="btn btn-ghost" href="mailto:info@hayatbuilderllc.com?subject=${subject}&body=${body}">Send by email instead</a><button class="btn btn-ghost" type="button" data-copy>Copy details</button></div>
+      <p class="muted" style="margin:12px 0 0;font-size:.88rem">No WhatsApp? Call (732) 642-9879.</p></div>`;
+    $('[data-copy]', out).onclick = e => navigator.clipboard?.writeText(text).then(() => e.target.textContent = 'Copied', () => e.target.textContent = 'Copy not allowed here');
     onSent && onSent(false);
     return false;
   }
@@ -68,7 +77,7 @@
     return setErr(el, '');
   };
   // validate on blur, clear on input
-  $$('form input:not([type=radio]):not([type=checkbox]):not([type=file]):not(.hp), form textarea').forEach(el => {
+  $$('form input:not([type=radio]):not([type=checkbox]):not([type=file]):not(.hp), form textarea, form select').forEach(el => {
     el.addEventListener('blur', () => { if (el.value) checkField(el); });
     el.addEventListener('input', () => { if (el.getAttribute('aria-invalid') === 'true') checkField(el); });
   });
@@ -96,7 +105,7 @@
       barI.style.setProperty('--p', (i + 1) / steps.length); wz.querySelector('.bar').style.setProperty('--p', (i + 1) / steps.length);
       barI.style.transform = `scaleX(${(i + 1) / steps.length})`;
       back.style.visibility = i ? 'visible' : 'hidden';
-      next.innerHTML = i === steps.length - 1 ? 'Submit request <span class="ar" aria-hidden="true">→</span>' : 'Next <span class="ar" aria-hidden="true">→</span>';
+      next.innerHTML = i === steps.length - 1 ? 'Send on WhatsApp <span class="ar" aria-hidden="true">→</span>' : 'Next <span class="ar" aria-hidden="true">→</span>';
       if (i === steps.length - 1) review();
       if (!init) { const h = $('h2', steps[i]); h.tabIndex = -1; h.focus({ preventScroll: true }); wz.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     };
@@ -217,15 +226,17 @@
   const qf = $('[data-quick]');
   if (qf) qf.addEventListener('submit', async e => {
     e.preventDefault();
-    const out = $('[data-out]', qf); let ok = true;
-    $$('input:not([type=checkbox]):not(.hp), textarea', qf).forEach(el => { if (!checkField(el)) ok = false; });
-    if (!$('#q-consent').checked) { out.innerHTML = '<div class="status bad" role="alert">Please agree to the Privacy Policy so we can reply.</div>'; return; }
+    const out = $('[data-out]', qf), consent = $('[name=consent]', qf); let ok = true;
+    out.innerHTML = '';
+    $$('input:not([type=checkbox]):not(.hp), textarea, select', qf).forEach(el => { if (!checkField(el)) ok = false; });
     if (!ok) { $('[aria-invalid=true]', qf).focus(); return; }
+    if (consent && !consent.checked) { out.innerHTML = '<div class="status bad" role="alert">Please agree to the Privacy Policy so we can reply.</div>'; consent.focus(); return; }
     if (spam(qf)) return;
-    const f = n => $(`[name=${n}]`, qf).value.trim();
-    const fields = { name: f('name'), phone: f('phone'), email: f('email'), service: f('service'), message: f('message') };
+    const labels = { name: 'Name', phone: 'Phone', email: 'Email', service: 'Service', location: 'Town', message: 'Project details' };
+    const fields = {};
+    Object.keys(labels).forEach(n => { const el = $(`[name=${n}]`, qf); if (el) fields[n] = el.value.trim(); });
     const reference = ref('HB-MSG');
-    const summary = `Name: ${fields.name}\nPhone: ${fields.phone}\nEmail: ${fields.email || '-'}\nService: ${fields.service || '-'}\n\n${fields.message}`;
-    await submit({ kind: 'Website enquiry', reference, fields, out, summary, onSent: sent => { if (sent) { out.innerHTML = `<div class="status" role="status"><b>Thank you, your message has been received.</b> Reference ${reference}.</div>`; qf.reset(); } } });
+    const summary = Object.entries(fields).filter(([, v]) => v).map(([k, v]) => `${labels[k]}: ${v}`).join('\n');
+    await submit({ kind: qf.dataset.kind || 'Website enquiry', reference, fields, out, summary, onSent: sent => { if (sent) { out.innerHTML = `<div class="status" role="status"><b>Thank you, your message has been received.</b> Reference ${reference}.</div>`; qf.reset(); } } });
   });
 })();

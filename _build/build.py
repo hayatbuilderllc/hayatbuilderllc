@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates the Hayat Builder static site from content.py.
 Run:  python3 _build/build.py   (from the site root). Output: the .html files beside _build/."""
-import json, os, html, datetime
+import glob, hashlib, json, os, html, datetime
 from content import SITE, IMG, SERVICES, PROJECTS, GALLERY_TAGS, CATEGORIES, WHY, PROCESS, POSTS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,21 +31,47 @@ ICONS = {
  "cal": '<rect x="3" y="5" width="18" height="16"/><path d="M3 10h18M8 3v4M16 3v4"/>',
  "lock": '<rect x="5" y="11" width="14" height="10"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
  "search": '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
+ "wa": '<path d="M3.5 20.5l1.300-4.300a8.500 8.500 0 1 1 3.200 3.100z"/><path d="M9.200 8c-1 2.600 3.900 7.700 6.800 6.700l.4-1.800-2-1-1 1c-1-.5-1.900-1.400-2.300-2.300l1-1-.9-2z"/>',
  "spark": '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/>',
 }
 def icon(name, cls="ic draw", label=None):
     a = f' role="img" aria-label="{E(label)}"' if label else ' aria-hidden="true"'
     return f'<svg class="{cls}" viewBox="0 0 24 24"{a}>{ICONS[name]}</svg>'
 
-def pic(key, R, cls="", loading="lazy", alt=None, prio=False):
+SIZES = {
+    "full": "100vw",                                             # full-bleed heroes
+    "half": "(max-width: 900px) 92vw, 46vw",                     # split layouts and wide cards
+    "card": "(max-width: 640px) 84vw, (max-width: 980px) 46vw, 380px",  # card grids and galleries
+    "thumb": "200px",                                            # mega menu
+}
+
+def variants(base, R, ext):
+    """srcset from the files _build/images.py generated, smallest first."""
+    found = glob.glob(os.path.join(ROOT, "assets/img", f"{base}-[0-9]*.{ext}"))
+    ws = sorted(int(f.rsplit("-", 1)[1].split(".")[0]) for f in found)
+    return ", ".join(f"{R}assets/img/{base}-{w}.{ext} {w}w" for w in ws)
+
+def sources(key, R, size, media=""):
+    base = IMG[key][0]
+    m = f' media="{media}"' if media else ''
+    return "".join(f'<source{m} type="image/{ext}" srcset="{variants(base, R, ext)}" sizes="{SIZES[size]}">' for ext in ("avif", "webp"))
+
+def pic(key, R, cls="", loading="lazy", alt=None, prio=False, size="half", phone=None):
+    """phone: another photo to show instead on narrow screens."""
     base, a, w, h = IMG[key]
     alt = a if alt is None else alt
-    big = os.path.exists(os.path.join(ROOT, "assets/img", base + "-800.webp"))
-    srcset = f'{R}assets/img/{base}-800.webp 800w, {R}assets/img/{base}.webp {w}w' if big else f'{R}assets/img/{base}.webp'
     fp = ' fetchpriority="high"' if prio else ''
     c = f' class="{cls}"' if cls else ''
-    return (f'<picture><source type="image/webp" srcset="{srcset}" sizes="(max-width: 900px) 100vw, 60vw">'
+    ph = sources(phone, R, size, "(max-width: 760px)") if phone else ''
+    return (f'<picture>{ph}{sources(key, R, size)}'
             f'<img{c} src="{R}assets/img/{base}.jpg" alt="{E(alt)}" width="{w}" height="{h}" loading="{loading}" decoding="async"{fp}></picture>')
+
+_V = {}
+def ver(path):
+    """Short content hash, so browsers fetch a changed file even though /assets is cached for a year."""
+    if path not in _V:
+        _V[path] = hashlib.sha1(open(os.path.join(ROOT, path), "rb").read()).hexdigest()[:8]
+    return f"{path}?v={_V[path]}"
 
 def ar():
     return '<span class="ar" aria-hidden="true">→</span>'
@@ -82,14 +108,14 @@ def header(R, cur, light=False):
         else:
             ac = ' aria-current="page"' if cur == href else ''
             links.append(f'<a href="{R}{href}"{ac}>{name}</a>')
-    mega = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s["img"], R, alt="")}<b>{E(s["name"])}</b><small>{E(s["short"])}</small></a>' for s in SERVICES)
+    mega = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s["img"], R, alt="", size="thumb")}<b>{E(s["name"])}</b><small>{E(s["short"])}</small></a>' for s in SERVICES)
     mob_svc = "".join(f'<a href="{R}services/{s["slug"]}.html">{E(s["name"])}</a>' for s in SERVICES)
     mob = "".join(f'<a href="{R}{h}"{" aria-current=page" if cur==h else ""}>{n}</a>' if n != "Services" else f'<details><summary>Services</summary><a href="{R}services.html">All services</a>{mob_svc}</details>' for n, h in NAV)
     return f'''<a class="skip" href="#main">Skip to content</a>
 <div class="progress" aria-hidden="true"></div>
 <header class="hdr{' light' if light else ''}" id="hdr">
  <div class="wrap bar">
-  <a class="brand" href="{R}index.html" aria-label="Hayat Builder LLC, home"><img src="{R}assets/img/logo.webp" alt="Hayat Builder LLC logo" width="54" height="54"><span>Hayat Builder<small>General Contractor · NJ</small></span></a>
+  <a class="brand" href="{R}index.html" aria-label="Hayat Builder LLC, home"><img src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="54" height="54"><span>Hayat Builder<small>General Contractor · NJ</small></span></a>
   <nav class="nav" aria-label="Main">{"".join(links)}</nav>
   <a class="call" href="tel:{SITE["tel"]}" data-track="phone_click">{icon("phone","")}{SITE["phone"]}</a>
   <a class="btn btn-gold cta" href="{R}free-estimate.html">Get a Free Estimate</a>
@@ -103,7 +129,7 @@ def header(R, cur, light=False):
  </div>
 </header>
 <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu">
- <div class="top"><a class="brand" href="{R}index.html"><img src="{R}assets/img/logo.webp" alt="Hayat Builder LLC logo" width="48" height="48"></a><button class="close" type="button" aria-label="Close menu">×</button></div>
+ <div class="top"><a class="brand" href="{R}index.html"><img src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="48" height="48"></a><button class="close" type="button" aria-label="Close menu">×</button></div>
  <nav aria-label="Mobile">{mob}</nav>
  <div class="foot"><a class="btn btn-gold" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="tel:{SITE["tel"]}" data-track="phone_click">Call {SITE["phone"]}</a></div>
 </div>'''
@@ -115,7 +141,7 @@ def footer(R):
   <p class="big">Your Vision. <em>Our Expertise.</em></p>
   <div class="row" style="margin-bottom:56px"><a class="btn btn-gold" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}book-consultation.html">Book a Consultation</a></div>
   <div class="cols">
-   <div><img class="logo" src="{R}assets/img/logo.webp" alt="Hayat Builder LLC logo" width="84" height="84" loading="lazy"><p>General contractor serving New Jersey with new homes, extensions, concrete work and renovations.</p><p>Licensed &amp; Insured<br>{SITE["license_full"]}</p></div>
+   <div><img class="logo" src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="84" height="84" loading="lazy"><p>General contractor serving New Jersey with new homes, extensions, concrete work and renovations.</p><p>Licensed &amp; Insured<br>{SITE["license_full"]}</p></div>
    <div><h2 class="fh">Company</h2><ul><li><a href="{R}about.html">About Us</a></li><li><a href="{R}projects.html">Projects</a></li><li><a href="{R}process.html">Our Process</a></li><li><a href="{R}testimonials.html">Testimonials</a></li><li><a href="{R}service-areas.html">Service Areas</a></li><li><a href="{R}blog.html">Blog &amp; Insights</a></li><li><a href="{R}client-login.html">Client Login</a></li></ul></div>
    <div><h2 class="fh">Services</h2><ul>{svc}</ul></div>
    <div><h2 class="fh">Contact</h2><ul><li><a href="tel:{SITE["tel"]}" data-track="phone_click">{SITE["phone"]}</a></li><li><a href="mailto:{SITE["email"]}" data-track="email_click">{SITE["email"]}</a></li><li>{SITE["area"]}</li><li><a href="{R}contact.html">Contact page</a></li></ul></div>
@@ -131,6 +157,32 @@ def footer(R):
  <div class="qs"></div>
 </div>'''
 
+# ---------- first-visit loader ----------
+# Shown once per browser session, over a page that keeps loading underneath. Leaves as soon as the
+# page is ready (2.4 s at the latest). Never shown for reduced motion or without JavaScript.
+LOADER_HEAD = "try{if(!sessionStorage.getItem('hb_seen')&&!matchMedia('(prefers-reduced-motion: reduce)').matches)document.documentElement.classList.add('loading')}catch(e){}"
+LOADER_JS = ("(function(){var d=document.documentElement,l=document.getElementById('loader');if(!d.classList.contains('loading')){l.remove();return}"
+             "try{sessionStorage.setItem('hb_seen','1')}catch(e){}"
+             "var t=performance.now(),gone=0;function out(){if(gone)return;gone=1;d.classList.add('loaded');d.classList.remove('loading');removeEventListener('keydown',key);setTimeout(function(){l.remove();d.classList.remove('loaded')},800)}"
+             "function key(e){if(e.key==='Escape')out()}addEventListener('keydown',key);"
+             "l.querySelector('button').onclick=out;function ready(){setTimeout(out,Math.max(0,1500-(performance.now()-t)))}"
+             "if(document.readyState==='complete')ready();else addEventListener('load',ready);setTimeout(out,2400)})()")
+def loader(R):
+    return f'''<div class="loader blueprint" id="loader" role="status" aria-label="Loading Hayat Builder">
+ <div class="ld">
+  <svg viewBox="0 0 520 210" aria-hidden="true">
+   <path class="a" d="M10 192H510"/><path class="b" d="M60 192V110h110M170 192V80h290v112"/><path class="c" d="M46 114 115 60l69 50M154 86 245 20l91 66M284 86l81-60 91 60"/>
+   <path class="e" d="M85 192v-52h60v52M85 157h60M85 174h60"/><path class="e" d="M300 192v-56h32v56M195 108h34v30h-34zM250 108h30v30h-30zM370 108h50v30h-50zM195 154h66v26h-66zM360 154h66v26h-66z"/>
+  </svg>
+  <p class="nm">Hayat <em>Builder</em></p><p class="tg">Building your vision</p><i class="pg"></i>
+ </div>
+ <button type="button">Skip <span aria-hidden="true">→</span></button>
+</div><script>{LOADER_JS}</script>
+'''
+
+# Fetch a page when the visitor points at its link, so it opens almost instantly.
+SPECULATION = json.dumps({"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/admin*"}}, {"not": {"href_matches": "/api/*"}}, {"not": {"href_matches": "/client-*"}}]}, "eagerness": "moderate"}]})
+
 def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), noindex=False, chrome=True, prio=0.6):
     depth = path.count("/")
     R = "../" * depth
@@ -138,7 +190,7 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
     sch = [org_schema()] + (schema or [])
     ld = "".join(f'<script type="application/ld+json">{json.dumps(s, ensure_ascii=False)}</script>' for s in sch)
     rob = '<meta name="robots" content="noindex, nofollow">' if noindex else '<meta name="robots" content="index, follow">'
-    js = "".join(f'<script src="{R}assets/js/{s}" defer></script>' for s in scripts)
+    js = "".join(f'<script src="{R}{ver("assets/js/" + s)}" defer></script>' for s in scripts)
     doc = f'''<!DOCTYPE html>
 <html lang="en" class="no-js">
 <head>
@@ -153,22 +205,22 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
 <meta property="og:type" content="website"><meta property="og:site_name" content="Hayat Builder LLC"><meta property="og:title" content="{E(title)}"><meta property="og:description" content="{E(desc)}"><meta property="og:url" content="{canon}"><meta property="og:image" content="{SITE["base_url"]}/assets/img/og-image.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{SITE["base_url"]}/assets/img/og-image.jpg">
 <link rel="icon" type="image/png" href="{R}assets/img/favicon.png"><link rel="apple-touch-icon" href="{R}assets/img/apple-touch-icon.png"><link rel="manifest" href="{R}site.webmanifest">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{R}assets/css/site.css">
-<link rel="stylesheet" href="{R}assets/css/motion.css">
-<script>document.documentElement.classList.replace('no-js','js');window.HB_ROOT='{R}';</script>
+<link rel="preload" href="{R}assets/fonts/cormorant-600.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{R}assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="{R}{ver("assets/css/site.css")}">
+<link rel="stylesheet" href="{R}{ver("assets/css/motion.css")}">
+<script>document.documentElement.classList.replace('no-js','js');window.HB_ROOT='{R}';{'' if noindex else LOADER_HEAD}</script>
+<script type="speculationrules">{SPECULATION}</script>
 {ld}
 </head>
 <body>
-{header(R, cur, light) if chrome else '<a class="skip" href="#main">Skip to content</a>'}
+{'' if noindex else loader(R)}{header(R, cur, light) if chrome else '<a class="skip" href="#main">Skip to content</a>'}
 <main id="main">
 {body(R) if callable(body) else body}
 </main>
 {footer(R) if chrome else ''}
-<script src="{R}assets/js/config.js"></script>
-<script src="{R}assets/js/main.js" defer></script>
-<script src="{R}assets/js/motion.js" defer></script>
+<script src="{R}{ver("assets/js/config.js")}" defer></script>
+<script src="{R}{ver("assets/js/main.js")}" defer></script>
+<script src="{R}{ver("assets/js/motion.js")}" defer></script>
 {js}
 </body>
 </html>
@@ -181,7 +233,7 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
 
 def phero(R, kicker, h1, lead, crumbs, img=None):
     cr = "".join(f'<li><a href="{R}{u}">{E(n)}</a></li>' for n, u in crumbs[:-1]) + f'<li aria-current="page">{E(crumbs[-1][0])}</li>'
-    media = f'<div class="media">{pic(img, R, loading="eager", alt="", prio=True)}</div>' if img else ''
+    media = f'<div class="media">{pic(img, R, loading="eager", alt="", prio=True, size="full")}</div>' if img else ''
     cls = "phero img" if img else "phero blueprint"
     return f'''<section class="{cls}">{media}<div class="wrap">
 <ol class="crumbs" aria-label="Breadcrumb">{cr}</ol>
@@ -193,13 +245,17 @@ def cta_band(R, title="Let's Build Something Great Together", text="Tell us abou
 <div class="row rv"><a class="btn btn-gold" href="{R}{href}">{btn} {ar()}</a><a class="btn btn-line" href="tel:{SITE["tel"]}" data-track="phone_click">Call {SITE["phone"]}</a></div>
 </div></section>'''
 
-def svc_cards(R):
+def svc_cards(R, swipe=False):
+    """swipe: on phones the cards become a side-scrolling row instead of a long stack."""
     out = []
     for i, s in enumerate(SERVICES):
+        k = s.get("card", s["img"])
+        pts = "".join(f"<li>{E(b)}</li>" for b in s["benefits"][:3])
         out.append(f'''<a class="svc rv" href="{R}services/{s["slug"]}.html" style="transition-delay:{i*.06:.2f}s">
-<div class="im">{pic(s["img"], R, alt=IMG[s["img"]][1])}</div>
-<div class="bd">{icon(s["icon"])}<h3>{E(s["name"])}</h3><p>{E(s["short"])}</p><span class="link">Discover service {ar()}</span></div></a>''')
-    return f'<div class="svcs">{"".join(out)}</div>'
+<div class="im">{pic(k, R, alt=IMG[k][1], size="half" if i < 2 else "card")}</div>
+<div class="bd">{icon(s["icon"])}<h3>{E(s["name"])}</h3><p>{E(s["short"])}</p><ul class="pts">{pts}</ul><span class="link">Discover service {ar()}</span></div></a>''')
+    cards = f'<div class="svcs{" swipe" if swipe else ""}">{"".join(out)}</div>'
+    return cards + ('<p class="swipe-hint" aria-hidden="true"><i></i>Swipe to see every service</p>' if swipe else '')
 
 def why_grid():
     return '<div class="why">' + "".join(f'<div class="rv">{icon(i)}<h3>{E(t)}</h3><p>{E(d)}</p></div>' for i, t, d in WHY) + '</div>'
@@ -246,7 +302,7 @@ def home(R):
     s0 = SERVICES
     return f'''
 <section class="hero" aria-label="Introduction">
- <div class="media" data-parallax>{pic("front_wide", R, loading="eager", alt=IMG["front_wide"][1], prio=True)}</div>
+ <div class="media" data-parallax>{pic("front_wide", R, loading="eager", alt=IMG["front_wide"][1], prio=True, size="full", phone="finished")}</div>
  <svg class="bp" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <path d="M0 760H1440" style="--len:1500"/><path d="M820 760V520l140-110 140 110v240" style="--len:900"/><path d="M1100 760V430l120-95 120 95v330" style="--len:900"/>
   <path d="M760 760V600h60" style="--len:300"/><rect x="1150" y="470" width="50" height="60" style="--len:240"/><rect x="1250" y="470" width="50" height="60" style="--len:240"/>
@@ -257,10 +313,10 @@ def home(R):
    <p class="kicker fade-in">New Jersey General Contractor</p>
    <h1><span class="ln"><span>Building Quality</span></span><span class="ln"><span>Homes for a</span></span><span class="ln"><span><em>Brighter Tomorrow</em></span></span></h1>
    <p class="lead fade-in d2">From new house construction to extensions, concrete driveways and sidewalks, Hayat Builder LLC delivers quality craftsmanship, reliable service, and attention to detail.</p>
-   <div class="row fade-in d3" style="margin-top:30px"><a class="btn btn-gold" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}projects.html">Explore Our Projects</a></div>
+   <div class="row fade-in d3" style="margin-top:30px"><a class="btn btn-gold" href="#quote">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}projects.html">Explore Our Projects</a></div>
    <p class="trust fade-in d4"><span>{icon("shield","")}Licensed &amp; Insured</span><span>{icon("badge","")}{SITE["license"]}</span><span>{icon("pin","")}Serving New Jersey</span></p>
   </div>
-  <img class="seal" src="{R}assets/img/logo.webp" alt="" width="150" height="150">
+  <img class="seal" src="{R}assets/img/logo-300.webp" alt="" width="150" height="150">
  </div></div>
  <div class="scroll-cue" aria-hidden="true"></div>
 </section>
@@ -272,21 +328,32 @@ def home(R):
  <div class="it rv">{icon("receipt")}<div><b>Free Estimates</b><small>No-obligation</small></div></div>
 </div></div>
 
-<section class="on-light"><div class="wrap split">
- <figure class="frame clip">{pic("entry", R)}<figcaption>A completed Hayat Builder home, New Jersey.</figcaption></figure>
+<section class="dark blueprint story"><div class="wrap split">
+ <figure class="cmpf rv">
+  <div class="cmp" data-cmp style="--x:50%">
+   {pic("pair_a", R)}{pic("pair_b", R).replace("<picture>", '<picture class="after">')}
+   <span class="lbl b">Under construction</span><span class="lbl a">Finished</span>
+   <span class="handle" aria-hidden="true"><b><svg viewBox="0 0 24 24"><path d="M9 6l-6 6 6 6M15 6l6 6-6 6"/></svg></b></span>
+   <input type="range" min="0" max="100" value="50" aria-label="Slide between the house under construction and finished">
+  </div>
+  <figcaption>Drag the slider to go from the building site to the finished home.</figcaption>
+ </figure>
  <div class="rv">
   <p class="kicker">About Hayat Builder LLC</p>
   <h2>Trusted. Experienced. <em>Local.</em></h2>
-  <p class="lead">Hayat Builder LLC provides general contractor services across New Jersey, specializing in new house construction, extensions, concrete work, and renovation projects.</p>
-  <p>Our approach focuses on quality craftsmanship, clear communication, and attention to detail from the first conversation through project completion.</p>
-  <ul class="ticks"><li>Licensed &amp; Insured, {SITE["license_full"]}</li><li>Residential and commercial services</li><li>Free, no-obligation estimates</li></ul>
-  <a class="link" href="{R}about.html">More about us {ar()}</a>
+  <p class="lead">A New Jersey general contractor that stays with your project from the first conversation to the finished home.</p>
+  <div class="pledges">
+   <details name="pledge" open><summary>{icon("shield", "ic")}<span>Trusted</span></summary><p>Licensed and insured, {SITE["license_full"]}. Your estimate is free, with no obligation.</p></details>
+   <details name="pledge"><summary>{icon("build", "ic")}<span>Experienced</span></summary><p>New houses, extensions, concrete work and renovations, for homes and for businesses.</p></details>
+   <details name="pledge"><summary>{icon("pin", "ic")}<span>Local</span></summary><p>We work across New Jersey, with clear communication and attention to detail at every stage.</p></details>
+  </div>
+  <div class="row"><a class="btn btn-gold" href="#quote">Start your project {ar()}</a><a class="link" href="{R}about.html">More about us {ar()}</a></div>
  </div>
 </div></section>
 
 <section class="ivory grain"><div class="wrap">
  <div class="head rv"><p class="kicker">Our services</p><h2>Comprehensive Construction Services</h2><p class="lead">A full range of residential and commercial construction services, built on quality and a commitment to excellence.</p></div>
- {svc_cards(R)}
+ {svc_cards(R, swipe=True)}
 </div></section>
 
 <section class="b2r" id="blueprint" aria-labelledby="b2r-h">
@@ -296,12 +363,12 @@ def home(R):
    <h2 id="b2r-h">From Blueprint <em>to Reality</em></h2>
    <p class="lead">Scroll to watch a home take shape, from the first drawn line to a finished Hayat Builder project.</p>
    <ol id="b2r-steps">
-    <li data-i="0"><span><b>Blueprint lines</b><small>The plan is drawn.</small></span></li>
-    <li data-i="1"><span><b>Foundation</b><small>A solid base is laid.</small></span></li>
-    <li data-i="2"><span><b>Structural walls</b><small>The frame rises into place.</small></span></li>
-    <li data-i="3"><span><b>Windows &amp; roofing</b><small>The building is closed in.</small></span></li>
-    <li data-i="4"><span><b>Completed model</b><small>Driveway and walkway finish the site.</small></span></li>
-    <li data-i="5"><span><b>Real project</b><small>A completed Hayat Builder home.</small></span></li>
+    <li data-i="0" data-n="01"><span><b>Blueprint lines</b><small>The plan is drawn.</small></span></li>
+    <li data-i="1" data-n="02"><span><b>Foundation</b><small>A solid base is laid.</small></span></li>
+    <li data-i="2" data-n="03"><span><b>Structural walls</b><small>The frame rises into place.</small></span></li>
+    <li data-i="3" data-n="04"><span><b>Windows &amp; roofing</b><small>The building is closed in.</small></span></li>
+    <li data-i="4" data-n="05"><span><b>Completed model</b><small>Driveway and walkway finish the site.</small></span></li>
+    <li data-i="5" data-n="06"><span><b>Real project</b><small>A completed Hayat Builder home.</small></span></li>
    </ol>
   </div>
   <div>
@@ -344,15 +411,25 @@ def home(R):
 
 <section class="dark"><div class="wrap">
  <div class="head center rv"><p class="kicker">Our construction process</p><h2>From Vision to <em>Reality</em></h2><p class="lead">A clear, straightforward process designed to help you move forward with confidence.</p></div>
- {process_block(R)}
+ {process_block(R).split('<div class="housebar"')[0]}
 </div></section>
 
-<section class="sage"><div class="wrap njmap">
- <div class="rv"><p class="kicker">Service area</p><h2>Serving New Jersey</h2><p class="lead">Hayat Builder LLC provides construction services across New Jersey for residential and commercial properties.</p><a class="link" href="{R}service-areas.html">Check your location {ar()}</a></div>
- <div class="rv">{NJ_SVG}</div>
+<section class="ivory grain quote" id="quote"><div class="wrap split">
+ <div class="rv"><p class="kicker">Free estimate</p><h2>Tell us what you want to <em>build</em></h2>
+  <p class="lead">Fill in the form and it opens WhatsApp with your details already written. Press send there and it lands straight in our chat.</p>
+  <ul class="ways"><li><a href="tel:{SITE["tel"]}" data-track="phone_click">{icon("phone", "ic")}<span><small>Call us</small><b>{SITE["phone"]}</b></span></a></li><li><a href="mailto:{SITE["email"]}" data-track="email_click">{icon("mail", "ic")}<span><small>Email</small><b>{SITE["email"]}</b></span></a></li><li><a href="{R}service-areas.html">{icon("pin", "ic")}<span><small>Service area</small><b>Across New Jersey</b></span></a></li></ul>
+  <p class="muted">Have plans or photos? Use the <a href="{R}free-estimate.html">step-by-step estimate builder</a> or <a href="{R}book-consultation.html">book a consultation</a>.</p></div>
+ <form class="form qcard rv" data-quick data-kind="Free estimate request" novalidate>
+  <div class="f"><label for="h-name">Full name *</label><input id="h-name" name="name" autocomplete="name" required></div>
+  <div class="f"><label for="h-phone">Phone *</label><input id="h-phone" name="phone" type="tel" autocomplete="tel" required></div>
+  <div class="f"><label for="h-service">Service *</label><select id="h-service" name="service" required><option value="">Choose a service</option>{"".join(f'<option>{E(s["name"])}</option>' for s in SERVICES)}<option>Other / not sure</option></select></div>
+  <div class="f"><label for="h-loc">Town in New Jersey</label><input id="h-loc" name="location" autocomplete="address-level2"></div>
+  <div class="f full"><label for="h-msg">About your project</label><textarea id="h-msg" name="message" rows="3"></textarea></div>
+  <input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">
+  <div class="full"><button class="btn btn-wa" type="submit">{icon("wa", "")}Send on WhatsApp {ar()}</button><p class="hint">We only use your details to reply. See our <a href="{R}privacy-policy.html">Privacy Policy</a>.</p></div>
+  <div class="full" data-out aria-live="polite"></div>
+ </form>
 </div></section>
-
-{cta_band(R)}
 '''
 
 # Simplified outline of New Jersey (stylised, not survey-accurate)
@@ -396,7 +473,7 @@ def services_index(R):
 def service_page(s):
     def body(R):
         others = [o for o in SERVICES if o is not s]
-        rel = "".join(f'<a class="pcard rv" href="{R}services/{o["slug"]}.html"><div class="im">{pic(o["img"], R, alt="")}</div><div class="bd"><h3>{E(o["name"])}</h3><p class="muted">{E(o["short"])}</p></div></a>' for o in others[:3])
+        rel = "".join(f'<a class="pcard rv" href="{R}services/{o["slug"]}.html"><div class="im">{pic(o["img"], R, alt="", size="card")}</div><div class="bd"><h3>{E(o["name"])}</h3><p class="muted">{E(o["short"])}</p></div></a>' for o in others[:3])
         p = PROJECTS[0]
         has_proj = s["cat"] in p["tags"]
         proj = (f'<a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(s["img2"], R, alt=IMG[s["img2"]][1])}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(p["category"])}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p></div></a>'
@@ -424,7 +501,7 @@ def gallery_html(R, keys, with_tools=True):
     items = []
     for k in keys:
         tags = GALLERY_TAGS.get(k, [])
-        items.append(f'<button class="it" type="button" data-tags="{E("|".join(tags))}" data-full="{R}assets/img/{IMG[k][0]}.jpg" data-cap="{E(IMG[k][1])}">{pic(k, R)}<span class="cap" aria-hidden="true">{E(IMG[k][1])}</span></button>')
+        items.append(f'<button class="it" type="button" data-tags="{E("|".join(tags))}" data-full="{R}assets/img/{IMG[k][0]}.jpg" data-cap="{E(IMG[k][1])}">{pic(k, R, size="card")}<span class="cap" aria-hidden="true">{E(IMG[k][1])}</span></button>')
     tools = ''
     if with_tools:
         chips = '<button class="chip" type="button" aria-pressed="true" data-f="all">All</button>' + "".join(f'<button class="chip" type="button" aria-pressed="false" data-f="{E(c)}">{E(c)}</button>' for c in CATEGORIES)
@@ -472,7 +549,7 @@ def project_page(p):
 def process(R):
     steps = "".join(f'''<div class="split{' rev' if i%2 else ''}" style="margin-bottom:clamp(48px,7vw,96px)">
 <div class="rv"><p class="kicker">Stage {i+1}</p>{icon(ic)}<h2 style="margin-top:14px">{E(t)}</h2><p class="lead">{E(d)}</p></div>
-<figure class="frame wide clip">{pic(k, R, alt=IMG[k][1])}</figure></div>''' for i, ((ic, t, d), k) in enumerate(zip(PROCESS, ["entry", "elevation", "garage_add", "front_wide"])))
+<figure class="frame wide clip">{pic(k, R, alt=IMG[k][1])}</figure></div>''' for i, ((ic, t, d), k) in enumerate(zip(PROCESS, ["entry", "elevation", "building", "finished"])))
     return phero(R, "Our construction process", "From Vision to <em>Reality</em>", "A clear, straightforward four-stage process designed to help you move forward with confidence.", [("Home", "index.html"), ("Our Process", "process.html")]) + f'''
 <section class="dark"><div class="wrap">{process_block(R)}</div></section>
 <section class="on-light"><div class="wrap">{steps}</div></section>
@@ -536,7 +613,7 @@ def contact(R):
   <div class="f full"><label for="q-msg">Message *</label><textarea id="q-msg" name="message" required></textarea></div>
   <input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <label class="check full"><input id="q-consent" type="checkbox" name="consent" required><span>I agree that Hayat Builder LLC may use these details to respond to my enquiry, as described in the <a href="{R}privacy-policy.html">Privacy Policy</a>. *</span></label>
-  <div class="full"><button class="btn btn-dark" type="submit">Send message {ar()}</button></div>
+  <div class="full"><button class="btn btn-wa" type="submit">{icon("wa", "")}Send on WhatsApp {ar()}</button></div>
   <div class="full" data-out aria-live="polite"></div>
  </form>
 </div></section>'''
@@ -682,7 +759,7 @@ def notfound(R):
 
 # ======================= BUILD =======================
 def build():
-    page("index.html", "Hayat Builder LLC | General Contractor in New Jersey", "New Jersey general contractor for new house construction, extensions, concrete driveways, sidewalks and renovations. Licensed & insured, NJ #13VH13817900. Free estimates.", home, "index.html", scripts=("home.js",), prio=1.0)
+    page("index.html", "Hayat Builder LLC | General Contractor in New Jersey", "New Jersey general contractor for new house construction, extensions, concrete driveways, sidewalks and renovations. Licensed & insured, NJ #13VH13817900. Free estimates.", home, "index.html", scripts=("home.js", "forms.js"), prio=1.0)
     page("about.html", "About Hayat Builder LLC | New Jersey General Contractor", "Hayat Builder LLC is a licensed and insured New Jersey general contractor focused on quality craftsmanship, clear communication and attention to detail.", about, "about.html", prio=0.8)
     page("services.html", "Construction Services in New Jersey | Hayat Builder LLC", "New house construction, extensions, concrete driveways, sidewalk installation and renovations & additions across New Jersey.", services_index, "services", prio=0.9)
     for s in SERVICES: service_page(s)
