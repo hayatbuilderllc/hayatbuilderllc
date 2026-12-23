@@ -905,7 +905,7 @@ def dash_admin(R):
    <div data-pwmsg role="alert"></div>
    <input type="text" name="username" autocomplete="username" hidden>
    <div class="f"><label for="p-cur">Current password</label><input id="p-cur" name="current" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></div>
-   <div class="f"><label for="p-new">New password</label><input id="p-new" name="new" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10" maxlength="200" required><p class="hint">At least 10 characters.</p></div>
+   <div class="f"><label for="p-new">New password</label><input id="p-new" name="new" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10" maxlength="200" required><p class="hint">At least 10 characters. Mix words and numbers that others cannot guess.</p></div>
    <div class="f"><label for="p-rep">New password again</label><input id="p-rep" name="repeat" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10" maxlength="200" required></div>
    <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" data-showpw style="width:20px;height:20px;min-height:0">Show password</label>
    <button class="btn btn-dark" type="submit">Change password</button>

@@ -77,6 +77,8 @@ Set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` in Vercel, the
 `ADMIN_PASSWORD` is only the starting password. "Change password" in the panel stores a salted hash in the project's private
 Vercel Blob store (`admin/password-production.json`), which replaces it at once and stays through redeploys.
 Forgotten password: set a strong `ADMIN_PASSWORD`, delete that file in Vercel under Storage, then redeploy.
+After 5 wrong passwords from one address in 15 minutes, sign-in is refused. The count is in the `login_attempts` table, so all server copies
+share it; if the database cannot be reached, each copy counts for itself. New passwords that are easy to guess are refused.
 Never put an `admin.html` in the site root (`.vercelignore` blocks it as a safeguard).
 
 ## Backend

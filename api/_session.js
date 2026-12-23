@@ -44,6 +44,12 @@ export const savePassword = async password => {
 // Phones often add a space when a password is pasted or suggested, so spaces at the ends never count.
 export const field = (form, name) => String(form.get(name) ?? '').trim();
 
+// Easy guesses are refused as a new password: only digits, very few different characters, or the username or starting password inside it.
+export const weakPassword = password => {
+  const { ADMIN_USERNAME, ADMIN_PASSWORD } = process.env, p = password.toLowerCase();
+  return /^\d+$/.test(p) || new Set(p).size < 5 || [ADMIN_USERNAME, ADMIN_PASSWORD].some(v => p.includes(v.trim().toLowerCase()));
+};
+
 export const checkPassword = async (password, stored) => stored
   ? same(await hash(password, stored.salt), stored.hash)
   : same(password, process.env.ADMIN_PASSWORD.trim());
@@ -72,7 +78,7 @@ export const signedIn = (request, stored) => {
   return same(mac, sign(expires, stored)) && Number(expires) > Date.now();
 };
 
-// At most 5 wrong passwords per address in 15 minutes. Counted per server instance; a firewall rule would add a shared limit.
+// At most 5 wrong passwords per address in 15 minutes. Counted per server instance; admin-login.js adds a limit all of them share.
 // start() counts the attempt before anything waits, so a burst of parallel requests cannot slip past.
 export const attemptLimit = (limit = 5, window = 15 * 60e3) => {
   const seen = new Map();

@@ -1,9 +1,8 @@
 // POST /api/enquiries: saves an estimate request, message or consultation request from the website's forms.
 // GET /api/enquiries: the consultation times that are already confirmed (times only, no names).
 // WhatsApp still opens in the browser whatever happens here.
-import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { db, json } from './_db.js';
+import { addressHash, db, json } from './_db.js';
 import { crossSite } from './_session.js';
 import { syncLater } from './_sheet.js';
 
@@ -84,9 +83,7 @@ export async function POST(request) {
 
   try {
     const data = readRequest(input, String(input?.reference).startsWith('HB-BKG') ? await consultationHours() : null);
-    // A keyed fingerprint of the address, only for limiting repeated requests. The address itself is not kept.
-    const address = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
-    data.row.ip_hash = createHmac('sha256', process.env.SITE_API_KEY || '').update(address).digest('hex');
+    data.row.ip_hash = addressHash(request);
     const { uploads } = await db('submit', data);
     syncLater(); // the Google Sheet, after the visitor has the answer
     return json(200, { ok: true, uploads });

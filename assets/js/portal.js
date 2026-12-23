@@ -75,6 +75,7 @@
       changed: 'Your password is changed. Use the new one next time you sign in.',
       wrong: 'The current password is not right. Nothing was changed.',
       short: 'The new password needs at least 10 characters. Nothing was changed.',
+      weak: 'That password is too easy to guess. Mix letters and numbers, and leave out your username and the old password. Nothing was changed.',
       mismatch: 'The two new passwords are different. Nothing was changed.',
       same: 'The new password is the same as the current one. Choose a different one.',
       wait: 'Too many attempts. Wait 15 minutes, then try again.',

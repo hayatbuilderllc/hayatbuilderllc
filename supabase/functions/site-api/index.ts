@@ -5,6 +5,7 @@ const KEY = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || 
 const BUCKET = 'enquiry-files';
 const TABLES = ['enquiries', 'bookings'];
 const PER_ADDRESS = 5, PER_DAY = 300; // new requests: per visitor in 10 minutes, and in total per day
+const SIGN_INS = 5, SIGN_IN_WINDOW = 15 * 60e3; // wrong admin passwords per address
 
 const reply = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
 class Refused extends Error { constructor(public status: number, public code: string) { super(code); } }
@@ -106,6 +107,26 @@ const actions: Record<string, (b: any, environment: string) => Promise<unknown>>
   // A different sheet was connected, so every row has to be sent again.
   async sheet_reset(_, environment) {
     for (const t of TABLES) await call(`/rest/v1/${t}?environment=eq.${q(environment)}&sheet_state=in.(changed,synced)`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: '{"sheet_state":"new"}' });
+    return { ok: true };
+  },
+
+  // ----- admin sign-in limit (api/admin-login.js) -----
+  // The attempt is stored before it is counted, so a burst of parallel requests cannot slip past.
+  async login_start({ address }, environment) {
+    if (!/^[0-9a-f]{64}$/.test(address)) throw new Refused(400, 'invalid');
+    const ago = (ms: number) => q(new Date(Date.now() - ms).toISOString());
+    await call(`/rest/v1/login_attempts?created_at=lt.${ago(24 * 3600e3)}`, { method: 'DELETE' });
+    const { data: [mine] } = await call('/rest/v1/login_attempts', { method: 'POST', headers: { prefer: 'return=representation' }, body: JSON.stringify({ environment, address_hash: address }) });
+    if (await count('login_attempts', `environment=eq.${q(environment)}&address_hash=eq.${address}&created_at=gte.${ago(SIGN_IN_WINDOW)}`) > SIGN_INS) {
+      await call(`/rest/v1/login_attempts?id=eq.${mine.id}`, { method: 'DELETE' }); // a refused try does not make the wait longer
+      throw new Refused(429, 'wait');
+    }
+    return { ok: true };
+  },
+
+  async login_clear({ address }, environment) {
+    if (!/^[0-9a-f]{64}$/.test(address)) throw new Refused(400, 'invalid');
+    await call(`/rest/v1/login_attempts?environment=eq.${q(environment)}&address_hash=eq.${address}`, { method: 'DELETE' });
     return { ok: true };
   },
 
