@@ -1,0 +1,1696 @@
+{
+ "sections": [
+  {
+   "key": "layout",
+   "title": "Home page layout",
+   "help": "Choose which parts of the home page are shown, and in what order. The big photo always stays at the top.",
+   "page": "",
+   "fields": [
+    {
+     "key": "home",
+     "label": "Parts of the home page",
+     "type": "order",
+     "default": [
+      {
+       "id": "strip",
+       "show": true
+      },
+      {
+       "id": "about",
+       "show": true
+      },
+      {
+       "id": "services",
+       "show": true
+      },
+      {
+       "id": "blueprint",
+       "show": true
+      },
+      {
+       "id": "why",
+       "show": true
+      },
+      {
+       "id": "projects",
+       "show": true
+      },
+      {
+       "id": "reviews",
+       "show": true
+      },
+      {
+       "id": "explorer",
+       "show": true
+      },
+      {
+       "id": "process",
+       "show": true
+      },
+      {
+       "id": "quote",
+       "show": true
+      }
+     ],
+     "max": null,
+     "options": {
+      "strip": "Four short promises",
+      "about": "About us, with the photo slider",
+      "services": "Services",
+      "blueprint": "From Blueprint to Reality (scroll drawing)",
+      "why": "Why choose us",
+      "projects": "Our projects",
+      "reviews": "Customer reviews (appears once you add reviews)",
+      "explorer": "3D house",
+      "process": "Our process",
+      "quote": "Free estimate form"
+     }
+    }
+   ]
+  },
+  {
+   "key": "home",
+   "title": "Home page words and photos",
+   "help": "Put *stars* around words in a heading to show them in the gold style.",
+   "page": "",
+   "fields": [
+    {
+     "key": "hero_kicker",
+     "label": "Top: small line",
+     "type": "text",
+     "default": "New Jersey General Contractor",
+     "max": 120
+    },
+    {
+     "key": "hero_title",
+     "label": "Top: big heading (each line on its own row)",
+     "type": "lines",
+     "default": "Building Quality\nHomes for a\n*Brighter Tomorrow*",
+     "max": 120,
+     "rows": 4
+    },
+    {
+     "key": "hero_text",
+     "label": "Top: text",
+     "type": "area",
+     "default": "From new house construction to extensions, concrete driveways and sidewalks, Hayat Builder LLC delivers quality craftsmanship, reliable service, and attention to detail.",
+     "max": 600
+    },
+    {
+     "key": "hero_photo",
+     "label": "Top: photo on computers",
+     "type": "photo",
+     "default": "front_wide",
+     "max": null
+    },
+    {
+     "key": "hero_photo_phone",
+     "label": "Top: photo on phones",
+     "type": "photo",
+     "default": "finished",
+     "max": null
+    },
+    {
+     "key": "strip",
+     "label": "Four short promises",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "type": "text",
+       "default": "",
+       "max": 50
+      },
+      {
+       "key": "text",
+       "label": "Small text",
+       "type": "text",
+       "default": "",
+       "max": 60
+      }
+     ],
+     "default": [
+      {
+       "title": "Quality Craftsmanship",
+       "text": "Built with care"
+      },
+      {
+       "title": "On-Time & On-Budget Focus",
+       "text": "Careful planning"
+      },
+      {
+       "title": "Residential & Commercial",
+       "text": "Homes and businesses"
+      },
+      {
+       "title": "Free Estimates",
+       "text": "No-obligation"
+      }
+     ],
+     "item": "promise",
+     "most": 30,
+     "fixed": true
+    },
+    {
+     "key": "about_title",
+     "label": "About us: heading",
+     "type": "text",
+     "default": "Trusted. Experienced. *Local.*",
+     "max": 120
+    },
+    {
+     "key": "about_text",
+     "label": "About us: text",
+     "type": "area",
+     "default": "A New Jersey general contractor that stays with your project from the first conversation to the finished home.",
+     "max": 600
+    },
+    {
+     "key": "pledges",
+     "label": "About us: three points",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "type": "text",
+       "default": "",
+       "max": 80
+      },
+      {
+       "key": "text",
+       "label": "Text",
+       "type": "area",
+       "default": "",
+       "max": 300
+      }
+     ],
+     "default": [
+      {
+       "title": "Trusted",
+       "text": "Licensed and insured, NJ License #13VH13817900. Your estimate is free, with no obligation."
+      },
+      {
+       "title": "Experienced",
+       "text": "New houses, extensions, concrete work and renovations, for homes and for businesses."
+      },
+      {
+       "title": "Local",
+       "text": "We work across New Jersey, with clear communication and attention to detail at every stage."
+      }
+     ],
+     "item": "point",
+     "most": 30,
+     "fixed": true
+    },
+    {
+     "key": "services_title",
+     "label": "Services: heading",
+     "type": "text",
+     "default": "Comprehensive Construction Services",
+     "max": 120
+    },
+    {
+     "key": "services_text",
+     "label": "Services: text",
+     "type": "area",
+     "default": "A full range of residential and commercial construction services, built on quality and a commitment to excellence.",
+     "max": 600
+    },
+    {
+     "key": "blueprint_title",
+     "label": "Scroll drawing: heading",
+     "type": "text",
+     "default": "From Blueprint *to Reality*",
+     "max": 120
+    },
+    {
+     "key": "blueprint_text",
+     "label": "Scroll drawing: text",
+     "type": "area",
+     "default": "Scroll to watch a home take shape, from the first drawn line to a finished Hayat Builder project.",
+     "max": 600
+    },
+    {
+     "key": "why_title",
+     "label": "Why choose us: heading",
+     "type": "text",
+     "default": "Why Homeowners Choose Hayat Builder",
+     "max": 120
+    },
+    {
+     "key": "projects_title",
+     "label": "Projects: heading",
+     "type": "text",
+     "default": "Craftsmanship in *Every Detail*",
+     "max": 120
+    },
+    {
+     "key": "projects_text",
+     "label": "Projects: text",
+     "type": "area",
+     "default": "A completed new home by Hayat Builder: white stucco, a stone base, black-framed windows and a concrete driveway and walkway.",
+     "max": 600
+    },
+    {
+     "key": "projects_photo",
+     "label": "Projects: photo",
+     "type": "photo",
+     "default": "three_q",
+     "max": null
+    },
+    {
+     "key": "projects_caption",
+     "label": "Projects: words under the photo",
+     "type": "text",
+     "default": "New two-story home, New Jersey.",
+     "max": 120
+    },
+    {
+     "key": "reviews_title",
+     "label": "Reviews: heading",
+     "type": "text",
+     "default": "What our clients *say*",
+     "max": 120
+    },
+    {
+     "key": "explorer_title",
+     "label": "3D house: heading",
+     "type": "text",
+     "default": "Explore a House in 3D",
+     "max": 120
+    },
+    {
+     "key": "explorer_text",
+     "label": "3D house: text",
+     "type": "area",
+     "default": "Rotate a conceptual house model and tap the markers to see which part of a home each of our services covers.",
+     "max": 600
+    },
+    {
+     "key": "process_title",
+     "label": "Process: heading",
+     "type": "text",
+     "default": "From Vision to *Reality*",
+     "max": 120
+    },
+    {
+     "key": "process_text",
+     "label": "Process: text",
+     "type": "area",
+     "default": "A clear, straightforward process designed to help you move forward with confidence.",
+     "max": 600
+    },
+    {
+     "key": "process_photo",
+     "label": "Process: photo",
+     "type": "photo",
+     "default": "building",
+     "max": null
+    },
+    {
+     "key": "process_caption",
+     "label": "Process: words under the photo",
+     "type": "text",
+     "default": "On site: a Hayat Builder home under construction.",
+     "max": 120
+    },
+    {
+     "key": "quote_title",
+     "label": "Estimate form: heading",
+     "type": "text",
+     "default": "Tell us what you want to *build*",
+     "max": 120
+    },
+    {
+     "key": "quote_text",
+     "label": "Estimate form: text",
+     "type": "area",
+     "default": "Fill in the form and it opens WhatsApp with your details already written. Press send there and it lands straight in our chat.",
+     "max": 600
+    }
+   ]
+  },
+  {
+   "key": "services",
+   "title": "Services",
+   "help": "Change, add, hide or reorder your services. The five original services can be hidden but not deleted, because other parts of the site link to them.",
+   "page": "services",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Services",
+     "type": "list",
+     "fields": [
+      {
+       "key": "name",
+       "label": "Name",
+       "type": "text",
+       "default": "",
+       "max": 60,
+       "need": true
+      },
+      {
+       "key": "show",
+       "label": "Show on the website",
+       "type": "bool",
+       "default": true,
+       "max": null
+      },
+      {
+       "key": "short",
+       "label": "Short description",
+       "type": "area",
+       "default": "",
+       "max": 200,
+       "need": true
+      },
+      {
+       "key": "icon",
+       "label": "Icon",
+       "type": "select",
+       "default": "build",
+       "max": null,
+       "options": {
+        "house": "House",
+        "extend": "Extension",
+        "drive": "Driveway",
+        "walk": "Walkway",
+        "tools": "Tools",
+        "build": "Building",
+        "plan": "Plan",
+        "crane": "Crane"
+       }
+      },
+      {
+       "key": "card",
+       "label": "Photo on the service card",
+       "type": "photo",
+       "default": "front_wide",
+       "max": null
+      },
+      {
+       "key": "img",
+       "label": "Photo at the top of its page",
+       "type": "photo",
+       "default": "front_wide",
+       "max": null
+      },
+      {
+       "key": "side",
+       "label": "Photo beside the text",
+       "type": "photo",
+       "default": "three_q",
+       "max": null
+      },
+      {
+       "key": "figcap",
+       "label": "Words under that photo",
+       "type": "text",
+       "default": "",
+       "max": 160
+      },
+      {
+       "key": "intro",
+       "label": "Introduction",
+       "type": "area",
+       "default": "",
+       "max": 800
+      },
+      {
+       "key": "body",
+       "label": "More text (leave an empty line between paragraphs)",
+       "type": "lines",
+       "default": "",
+       "max": 4000,
+       "rows": 6
+      },
+      {
+       "key": "benefits",
+       "label": "Points with a tick (one on each line)",
+       "type": "lines",
+       "default": "",
+       "max": 800,
+       "rows": 5
+      },
+      {
+       "key": "faqs",
+       "label": "Questions and answers",
+       "type": "list",
+       "fields": [
+        {
+         "key": "q",
+         "label": "Question",
+         "type": "text",
+         "default": "",
+         "max": 200,
+         "need": true
+        },
+        {
+         "key": "a",
+         "label": "Answer",
+         "type": "area",
+         "default": "",
+         "max": 1000,
+         "need": true
+        }
+       ],
+       "default": [],
+       "item": "question",
+       "most": 15,
+       "fixed": false
+      }
+     ],
+     "default": [
+      {
+       "slug": "new-house-construction",
+       "name": "New House Construction",
+       "show": true,
+       "short": "Custom residential construction and the development of new homes.",
+       "icon": "house",
+       "card": "finished",
+       "img": "front_wide",
+       "side": "building",
+       "figcap": "A Hayat Builder home under construction.",
+       "intro": "Building a new home is one of the biggest projects a family takes on. Hayat Builder LLC works with homeowners across New Jersey to plan and build new houses with quality craftsmanship, clear communication and attention to detail from the first conversation to the final walkthrough.",
+       "body": "We start by understanding how you want to live in the home: the number of rooms, the layout, the exterior look and the budget you are working with. From there we review plans, scope and next steps together so you know what is happening before work begins.\n\nDuring construction we keep you informed and focus on the details that make a home last, from the foundation and framing to the exterior finishes, driveway and walkways.",
+       "benefits": "One general contractor coordinating the build\nClear communication at every stage\nAttention to detail in finishes and exterior work\nFree, no-obligation estimates\nLicensed & insured",
+       "faqs": [
+        {
+         "q": "Do you offer free estimates for new homes?",
+         "a": "Yes. Hayat Builder LLC offers free estimates. Share your plans or ideas through the estimate form or call (732) 642-9879 and we will discuss next steps."
+        },
+        {
+         "q": "Do you work from my architect's plans?",
+         "a": "Tell us what you have. Whether you already have drawings or are still at the idea stage, we will review the project with you during the consultation."
+        },
+        {
+         "q": "How long does a new house take to build?",
+         "a": "It depends on the size of the home, the design, permits and site conditions. We discuss the expected schedule with you during planning rather than quoting a one-size-fits-all timeline."
+        },
+        {
+         "q": "Are you licensed and insured?",
+         "a": "Yes. Hayat Builder LLC is licensed and insured, and displays NJ License #13VH13817900."
+        }
+       ]
+      },
+      {
+       "slug": "extensions",
+       "name": "Extensions",
+       "show": true,
+       "short": "Expand existing residential and commercial properties.",
+       "icon": "extend",
+       "card": "building",
+       "img": "garage_add",
+       "side": "three_q",
+       "figcap": "From a completed Hayat Builder project.",
+       "intro": "When your property no longer fits the way you live or work, an extension can add the room you need without moving. Hayat Builder LLC plans and builds extensions for residential and commercial properties across New Jersey.",
+       "body": "A good extension should feel like it was always part of the building. We look at how the new space connects to the existing structure, the roofline and the exterior finish, and talk through the scope with you before work starts.\n\nWhether it is extra living space, a larger kitchen or more room for a business, we keep you informed as the work progresses.",
+       "benefits": "Residential and commercial extensions\nPlanning around your existing structure\nClear updates while work is underway\nFree, no-obligation estimates",
+       "faqs": [
+        {
+         "q": "Can you extend a commercial property?",
+         "a": "Yes. Hayat Builder LLC provides construction services for both residential and commercial properties."
+        },
+        {
+         "q": "Will an extension match my existing home?",
+         "a": "Matching the existing structure and exterior is part of planning. We review materials and design considerations with you before construction."
+        },
+        {
+         "q": "Who handles permits?",
+         "a": "Permit needs vary by town and project. We discuss what your project requires during planning."
+        }
+       ]
+      },
+      {
+       "slug": "concrete-driveways",
+       "name": "Concrete Driveways",
+       "show": true,
+       "short": "Durable concrete driveways, including stamped and decorative finishes where available.",
+       "icon": "drive",
+       "card": "drive_garage",
+       "img": "drive_garage",
+       "side": "side_drive_p",
+       "figcap": "From a completed Hayat Builder project.",
+       "intro": "A driveway is the first thing people see and something you use every day. Hayat Builder LLC installs strong, smooth, long-lasting concrete driveways for homes and businesses in New Jersey, including custom, stamped and decorative finishes where available.",
+       "body": "We look at the layout, slope and drainage of your site and talk through the finish you want before any concrete is poured.\n\nThe driveway shown on this page was installed as part of a new home built by Hayat Builder, together with stone-faced retaining walls along its edge.",
+       "benefits": "New driveways and replacements\nCustom, stamped and decorative finishes where available\nAttention to layout and drainage\nFree, no-obligation estimates",
+       "faqs": [
+        {
+         "q": "Do you offer stamped or decorative concrete?",
+         "a": "Custom, stamped and decorative finishes are available depending on the project. Ask about the finish you have in mind when you request an estimate."
+        },
+        {
+         "q": "Can you replace an old driveway?",
+         "a": "Yes, tell us about your current driveway in the estimate form and add photos if you can."
+        },
+        {
+         "q": "When can I drive on new concrete?",
+         "a": "Curing time depends on the mix and the weather. We will tell you when it is safe to use your new driveway."
+        }
+       ]
+      },
+      {
+       "slug": "sidewalk-installation",
+       "name": "Sidewalk Installation",
+       "show": true,
+       "short": "Safe and functional concrete walkways for residential and commercial properties.",
+       "icon": "walk",
+       "card": "drive_side",
+       "img": "drive_side",
+       "side": "garage_car_p",
+       "figcap": "From a completed Hayat Builder project.",
+       "intro": "Hayat Builder LLC installs safe, durable concrete sidewalks and walkways for homes and businesses across New Jersey that improve curb appeal and everyday use.",
+       "body": "A walkway needs to be level, well drained and comfortable underfoot. We plan the route, width and finish with you and keep the work tidy around your property.",
+       "benefits": "Residential walkways and front paths\nCommercial sidewalks\nSafe, even surfaces\nFree, no-obligation estimates",
+       "faqs": [
+        {
+         "q": "Do you install sidewalks for businesses?",
+         "a": "Yes. We install concrete walkways for residential and commercial properties."
+        },
+        {
+         "q": "Can you combine a walkway with a new driveway?",
+         "a": "Yes. Many projects include both; mention it in your estimate request so we can plan them together."
+        }
+       ]
+      },
+      {
+       "slug": "renovations-additions",
+       "name": "Renovations & Additions",
+       "show": true,
+       "short": "Property improvements, structural additions and renovations.",
+       "icon": "tools",
+       "card": "three_q",
+       "img": "three_q",
+       "side": "elevation",
+       "figcap": "From a completed Hayat Builder project.",
+       "intro": "Upgrade your space with renovation and addition services tailored to your property's needs. Hayat Builder LLC handles property improvements, structural additions and renovations for homes and businesses in New Jersey.",
+       "body": "We begin by understanding what is not working in your current space and what you want to change. Then we review the scope, design considerations and next steps with you before work begins.",
+       "benefits": "Interior and exterior renovations\nStructural additions\nClear communication throughout\nFree, no-obligation estimates",
+       "faqs": [
+        {
+         "q": "Can I live in my home during a renovation?",
+         "a": "It depends on the scope. We will talk through access, noise and scheduling during planning."
+        },
+        {
+         "q": "Do you handle both small and large renovations?",
+         "a": "Tell us about your project in the estimate form and we will let you know how we can help."
+        }
+       ]
+      }
+     ],
+     "item": "service",
+     "most": 15,
+     "fixed": false,
+     "title": "name",
+     "slug": true,
+     "keep": true
+    }
+   ]
+  },
+  {
+   "key": "projects",
+   "title": "Projects",
+   "help": "Add each finished job with its photos. Each project gets its own page.",
+   "page": "projects",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Projects",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "Project name",
+       "type": "text",
+       "default": "",
+       "max": 80,
+       "need": true
+      },
+      {
+       "key": "show",
+       "label": "Show on the website",
+       "type": "bool",
+       "default": true,
+       "max": null
+      },
+      {
+       "key": "location",
+       "label": "Town or area",
+       "type": "text",
+       "default": "New Jersey",
+       "max": 80
+      },
+      {
+       "key": "tags",
+       "label": "Type of work",
+       "type": "multi",
+       "default": [],
+       "max": null,
+       "options": [
+        "Custom Homes",
+        "Extensions",
+        "Concrete Driveways",
+        "Sidewalks",
+        "Renovations",
+        "Additions"
+       ]
+      },
+      {
+       "key": "cover",
+       "label": "Main photo",
+       "type": "photo",
+       "default": "front_wide",
+       "max": null
+      },
+      {
+       "key": "summary",
+       "label": "Short description",
+       "type": "area",
+       "default": "",
+       "max": 400,
+       "need": true
+      },
+      {
+       "key": "description",
+       "label": "Full description (leave an empty line between paragraphs)",
+       "type": "lines",
+       "default": "",
+       "max": 4000,
+       "rows": 6
+      },
+      {
+       "key": "scope",
+       "label": "Work done (one on each line)",
+       "type": "lines",
+       "default": "",
+       "max": 800,
+       "rows": 4
+      },
+      {
+       "key": "gallery",
+       "label": "Photos of this project",
+       "type": "photos",
+       "default": [],
+       "max": null,
+       "most": 30
+      }
+     ],
+     "default": [
+      {
+       "slug": "new-jersey-new-home",
+       "title": "New Two-Story Home",
+       "show": true,
+       "location": "New Jersey",
+       "tags": [
+        "Custom Homes",
+        "Concrete Driveways",
+        "Sidewalks"
+       ],
+       "cover": "front_wide",
+       "summary": "A new two-story home with a white stucco exterior, stone base, black-framed windows, an attached garage and a long concrete driveway.",
+       "description": "This new home is the project shown throughout this website. The photographs show a two-story house with a white stucco exterior, a stone veneer base, twin front gables, black-framed windows and a black entry door reached by stone steps with black railings.\n\nThe exterior work visible in the photos includes an attached garage wing, a wide concrete driveway and walkway, and stone-faced retaining walls along the driveway edge.",
+       "scope": "New house construction\nConcrete driveway\nConcrete walkway and front steps\nStone-faced retaining walls",
+       "gallery": [
+        "front_wide",
+        "three_q",
+        "elevation",
+        "entry",
+        "drive_garage",
+        "drive_side",
+        "garage_add",
+        "garage_drive_p",
+        "side_drive_p",
+        "garage_car_p"
+       ]
+      }
+     ],
+     "item": "project",
+     "most": 60,
+     "fixed": false,
+     "title": "title",
+     "slug": true
+    }
+   ]
+  },
+  {
+   "key": "gallery",
+   "title": "Photo gallery",
+   "help": "The photos on the Projects page.",
+   "page": "projects",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Photos",
+     "type": "list",
+     "fields": [
+      {
+       "key": "photo",
+       "label": "Photo",
+       "type": "photo",
+       "default": "front_wide",
+       "max": null
+      },
+      {
+       "key": "caption",
+       "label": "What the photo shows",
+       "type": "text",
+       "default": "",
+       "max": 200,
+       "need": true
+      },
+      {
+       "key": "tags",
+       "label": "Type of work",
+       "type": "multi",
+       "default": [],
+       "max": null,
+       "options": [
+        "Custom Homes",
+        "Extensions",
+        "Concrete Driveways",
+        "Sidewalks",
+        "Renovations",
+        "Additions"
+       ]
+      }
+     ],
+     "default": [
+      {
+       "photo": "finished",
+       "caption": "Finished two-story white home with black windows, a stone entry, front steps and a concrete driveway",
+       "tags": [
+        "Custom Homes",
+        "Concrete Driveways"
+       ]
+      },
+      {
+       "photo": "building",
+       "caption": "Two-story home under construction with scaffolding around the front and builders at work",
+       "tags": [
+        "Custom Homes"
+       ]
+      },
+      {
+       "photo": "front_wide",
+       "caption": "Two-story white stucco home with stone base, black windows and a long concrete driveway, built by Hayat Builder",
+       "tags": [
+        "Custom Homes",
+        "Concrete Driveways"
+       ]
+      },
+      {
+       "photo": "three_q",
+       "caption": "Three-quarter view of a completed Hayat Builder home with concrete driveway and front steps",
+       "tags": [
+        "Custom Homes",
+        "Concrete Driveways"
+       ]
+      },
+      {
+       "photo": "elevation",
+       "caption": "Front elevation of a new Hayat Builder home with twin gables, black entry door and stone steps",
+       "tags": [
+        "Custom Homes"
+       ]
+      },
+      {
+       "photo": "entry",
+       "caption": "Front entry of a new home with stone steps, black railings and black double door",
+       "tags": [
+        "Custom Homes",
+        "Sidewalks"
+       ]
+      },
+      {
+       "photo": "drive_garage",
+       "caption": "Wide concrete driveway leading to a black garage door, with stone retaining walls",
+       "tags": [
+        "Concrete Driveways"
+       ]
+      },
+      {
+       "photo": "drive_side",
+       "caption": "Concrete driveway running along the side of a new home beside a stone-faced planter wall",
+       "tags": [
+        "Concrete Driveways",
+        "Sidewalks"
+       ]
+      },
+      {
+       "photo": "garage_add",
+       "caption": "Garage wing with a second-floor addition and black-framed windows",
+       "tags": [
+        "Custom Homes"
+       ]
+      },
+      {
+       "photo": "garage_drive_p",
+       "caption": "Garage and concrete driveway of a new two-story home",
+       "tags": [
+        "Concrete Driveways"
+       ]
+      },
+      {
+       "photo": "side_drive_p",
+       "caption": "Concrete side driveway and stone retaining wall along a new home",
+       "tags": [
+        "Concrete Driveways"
+       ]
+      },
+      {
+       "photo": "garage_car_p",
+       "caption": "Garage wing and front walkway of a newly built home",
+       "tags": [
+        "Custom Homes",
+        "Sidewalks"
+       ]
+      }
+     ],
+     "item": "photo",
+     "most": 120,
+     "fixed": false,
+     "title": "caption"
+    }
+   ]
+  },
+  {
+   "key": "reviews",
+   "title": "Customer reviews",
+   "help": "Add only real reviews, with the customer's permission. Once you add one, the reviews appear on the home page and get their own page.",
+   "page": "testimonials",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Reviews",
+     "type": "list",
+     "fields": [
+      {
+       "key": "name",
+       "label": "Customer name, for example Sara K.",
+       "type": "text",
+       "default": "",
+       "max": 80,
+       "need": true
+      },
+      {
+       "key": "text",
+       "label": "What they said",
+       "type": "area",
+       "default": "",
+       "max": 1200,
+       "need": true
+      },
+      {
+       "key": "rating",
+       "label": "Stars",
+       "type": "select",
+       "default": "5",
+       "max": null,
+       "options": {
+        "5": "5 stars",
+        "4": "4 stars",
+        "3": "3 stars",
+        "2": "2 stars",
+        "1": "1 star",
+        "": "Do not show stars"
+       }
+      },
+      {
+       "key": "project",
+       "label": "Type of job",
+       "type": "text",
+       "default": "",
+       "max": 80
+      },
+      {
+       "key": "location",
+       "label": "Town",
+       "type": "text",
+       "default": "",
+       "max": 80
+      }
+     ],
+     "default": [],
+     "item": "review",
+     "most": 60,
+     "fixed": false,
+     "title": "name"
+    }
+   ]
+  },
+  {
+   "key": "compare",
+   "title": "Before and after photos",
+   "help": "Two photos of the same place. They appear with a slider on the Projects page.",
+   "page": "projects",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Before and after",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "What it shows",
+       "type": "text",
+       "default": "",
+       "max": 120,
+       "need": true
+      },
+      {
+       "key": "before",
+       "label": "Before",
+       "type": "photo",
+       "default": "building",
+       "max": null
+      },
+      {
+       "key": "after",
+       "label": "After",
+       "type": "photo",
+       "default": "finished",
+       "max": null
+      }
+     ],
+     "default": [],
+     "item": "pair",
+     "most": 20,
+     "fixed": false,
+     "title": "title"
+    }
+   ]
+  },
+  {
+   "key": "about",
+   "title": "About page",
+   "help": "Put *stars* around words in a heading to show them in the gold style.",
+   "page": "about",
+   "fields": [
+    {
+     "key": "title",
+     "label": "Main heading",
+     "type": "text",
+     "default": "Trusted. Experienced. *Local.*",
+     "max": 120
+    },
+    {
+     "key": "text",
+     "label": "Text under it",
+     "type": "area",
+     "default": "Hayat Builder LLC is a New Jersey general contractor specializing in home construction, extensions, concrete work and renovations.",
+     "max": 600
+    },
+    {
+     "key": "photo",
+     "label": "Top photo",
+     "type": "photo",
+     "default": "elevation",
+     "max": null
+    },
+    {
+     "key": "who_title",
+     "label": "Who we are: heading",
+     "type": "text",
+     "default": "A general contractor built on *care*",
+     "max": 120
+    },
+    {
+     "key": "who_text",
+     "label": "Who we are: first paragraph",
+     "type": "area",
+     "default": "Hayat Builder LLC provides general contractor services across New Jersey, specializing in new house construction, extensions, concrete work, and renovation projects.",
+     "max": 600
+    },
+    {
+     "key": "who_more",
+     "label": "Who we are: more text",
+     "type": "area",
+     "default": "Our approach focuses on quality craftsmanship, clear communication, and attention to detail from the first conversation through project completion. We work with homeowners and businesses on residential and commercial projects, and every project starts with a free, no-obligation estimate.",
+     "max": 1500
+    },
+    {
+     "key": "who_photo",
+     "label": "Who we are: photo",
+     "type": "photo",
+     "default": "garage_drive_p",
+     "max": null
+    },
+    {
+     "key": "who_caption",
+     "label": "Who we are: words under the photo",
+     "type": "text",
+     "default": "Concrete driveway and garage, completed Hayat Builder home.",
+     "max": 120
+    },
+    {
+     "key": "mission_title",
+     "label": "Mission: heading",
+     "type": "text",
+     "default": "Building quality homes for a *brighter tomorrow*",
+     "max": 120
+    },
+    {
+     "key": "mission_text",
+     "label": "Mission: text",
+     "type": "area",
+     "default": "Our mission is to turn our clients' plans into well-built homes and spaces, delivered with honest communication and careful workmanship.",
+     "max": 600
+    },
+    {
+     "key": "values",
+     "label": "Our values",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "type": "text",
+       "default": "",
+       "max": 80
+      },
+      {
+       "key": "text",
+       "label": "Text",
+       "type": "area",
+       "default": "",
+       "max": 300
+      }
+     ],
+     "default": [
+      {
+       "title": "Quality craftsmanship.",
+       "text": "Thoughtful workmanship on every part of the job."
+      },
+      {
+       "title": "Clear communication.",
+       "text": "Straightforward discussions and regular updates."
+      },
+      {
+       "title": "Attention to detail.",
+       "text": "From foundations to finishes."
+      },
+      {
+       "title": "Respect for your budget and schedule.",
+       "text": "Careful planning before work begins."
+      }
+     ],
+     "item": "value",
+     "most": 8,
+     "fixed": false
+    },
+    {
+     "key": "site_photo",
+     "label": "Licensing: photo",
+     "type": "photo",
+     "default": "building",
+     "max": null
+    },
+    {
+     "key": "site_caption",
+     "label": "Licensing: words under the photo",
+     "type": "text",
+     "default": "Our builders at work on a Hayat Builder home.",
+     "max": 120
+    }
+   ]
+  },
+  {
+   "key": "why",
+   "title": "Why choose us",
+   "help": "The six reasons on the home page and the About page.",
+   "page": "about",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Reasons",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "type": "text",
+       "default": "",
+       "max": 80
+      },
+      {
+       "key": "text",
+       "label": "Text",
+       "type": "area",
+       "default": "",
+       "max": 300
+      }
+     ],
+     "default": [
+      {
+       "title": "Quality Craftsmanship",
+       "text": "Thoughtful workmanship and attention to detail on every part of the job."
+      },
+      {
+       "title": "Clear Communication",
+       "text": "Straightforward project discussions and updates, so you always know where things stand."
+      },
+      {
+       "title": "On-Time & On-Budget Focus",
+       "text": "We plan carefully and work to keep your project on schedule and within the agreed budget."
+      },
+      {
+       "title": "Residential & Commercial",
+       "text": "Construction services for homes and businesses across New Jersey."
+      },
+      {
+       "title": "Free Estimates",
+       "text": "Discuss your project and request a no-obligation estimate."
+      },
+      {
+       "title": "Attention to Detail",
+       "text": "From foundations to finishes, the small things are checked, not assumed."
+      }
+     ],
+     "item": "reason",
+     "most": 30,
+     "fixed": true
+    }
+   ]
+  },
+  {
+   "key": "process",
+   "title": "Our process",
+   "help": "The four stages on the home, Services and Process pages.",
+   "page": "process",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Stages",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "type": "text",
+       "default": "",
+       "max": 80
+      },
+      {
+       "key": "text",
+       "label": "Text",
+       "type": "area",
+       "default": "",
+       "max": 300
+      },
+      {
+       "key": "photo",
+       "label": "Photo on the Process page",
+       "type": "photo",
+       "default": "entry",
+       "max": null
+      }
+     ],
+     "default": [
+      {
+       "title": "Consultation",
+       "text": "We discuss your project, goals, requirements, and budget.",
+       "photo": "entry"
+      },
+      {
+       "title": "Planning",
+       "text": "We review the project scope, design considerations, and next steps.",
+       "photo": "elevation"
+      },
+      {
+       "title": "Construction",
+       "text": "Work progresses with attention to craftsmanship, communication, and quality.",
+       "photo": "building"
+      },
+      {
+       "title": "Final Handover",
+       "text": "We review the completed work and the agreed project details with you.",
+       "photo": "finished"
+      }
+     ],
+     "item": "stage",
+     "most": 30,
+     "fixed": true
+    }
+   ]
+  },
+  {
+   "key": "pages",
+   "title": "Headings on other pages",
+   "help": "Put *stars* around words in a heading to show them in the gold style.",
+   "page": "contact",
+   "fields": [
+    {
+     "key": "services_title",
+     "label": "Services page: heading",
+     "type": "text",
+     "default": "Comprehensive Construction *Services*",
+     "max": 120
+    },
+    {
+     "key": "services_text",
+     "label": "Services page: text",
+     "type": "area",
+     "default": "Residential and commercial construction across New Jersey, from new homes and extensions to concrete driveways, sidewalks and renovations.",
+     "max": 600
+    },
+    {
+     "key": "projects_title",
+     "label": "Projects page: heading",
+     "type": "text",
+     "default": "Craftsmanship in *Every Detail*",
+     "max": 120
+    },
+    {
+     "key": "projects_text",
+     "label": "Projects page: text",
+     "type": "area",
+     "default": "Real projects completed by Hayat Builder LLC. We only show work the company has supplied and verified.",
+     "max": 600
+    },
+    {
+     "key": "process_title",
+     "label": "Process page: heading",
+     "type": "text",
+     "default": "From Vision to *Reality*",
+     "max": 120
+    },
+    {
+     "key": "process_text",
+     "label": "Process page: text",
+     "type": "area",
+     "default": "A clear, straightforward four-stage process designed to help you move forward with confidence.",
+     "max": 600
+    },
+    {
+     "key": "areas_title",
+     "label": "Service areas page: heading",
+     "type": "text",
+     "default": "Serving *New Jersey*",
+     "max": 120
+    },
+    {
+     "key": "areas_text",
+     "label": "Service areas page: text",
+     "type": "area",
+     "default": "Hayat Builder LLC provides residential and commercial construction services in New Jersey.",
+     "max": 600
+    },
+    {
+     "key": "blog_title",
+     "label": "Blog page: heading",
+     "type": "text",
+     "default": "Insights for *homeowners*",
+     "max": 120
+    },
+    {
+     "key": "blog_text",
+     "label": "Blog page: text",
+     "type": "area",
+     "default": "Practical guidance on planning construction projects in New Jersey.",
+     "max": 600
+    },
+    {
+     "key": "contact_title",
+     "label": "Contact page: heading",
+     "type": "text",
+     "default": "Let's Build Something *Great Together*",
+     "max": 120
+    },
+    {
+     "key": "contact_text",
+     "label": "Contact page: text",
+     "type": "area",
+     "default": "Tell us about your project and we will get back to you.",
+     "max": 600
+    },
+    {
+     "key": "cta_title",
+     "label": "Green band near the bottom: heading",
+     "type": "text",
+     "default": "Let's Build Something Great Together",
+     "max": 120
+    },
+    {
+     "key": "cta_text",
+     "label": "Green band near the bottom: text",
+     "type": "area",
+     "default": "Tell us about your project and request a free, no-obligation estimate.",
+     "max": 600
+    },
+    {
+     "key": "footer_line",
+     "label": "Bottom of every page: big line",
+     "type": "text",
+     "default": "Your Vision. *Our Expertise.*",
+     "max": 120
+    },
+    {
+     "key": "footer_text",
+     "label": "Bottom of every page: text",
+     "type": "area",
+     "default": "General contractor serving New Jersey with new homes, extensions, concrete work and renovations.",
+     "max": 600
+    }
+   ]
+  },
+  {
+   "key": "posts",
+   "title": "Blog articles",
+   "help": "Start a line with ## for a heading, or with - for a list.",
+   "page": "blog",
+   "fields": [
+    {
+     "key": "items",
+     "label": "Articles",
+     "type": "list",
+     "fields": [
+      {
+       "key": "title",
+       "label": "Title",
+       "type": "text",
+       "default": "",
+       "max": 140,
+       "need": true
+      },
+      {
+       "key": "show",
+       "label": "Show on the website",
+       "type": "bool",
+       "default": true,
+       "max": null
+      },
+      {
+       "key": "cat",
+       "label": "Topic",
+       "type": "text",
+       "default": "Advice",
+       "max": 40
+      },
+      {
+       "key": "date",
+       "label": "Date",
+       "type": "date",
+       "default": "",
+       "max": null
+      },
+      {
+       "key": "desc",
+       "label": "Short summary",
+       "type": "area",
+       "default": "",
+       "max": 300,
+       "need": true
+      },
+      {
+       "key": "body",
+       "label": "Article",
+       "type": "lines",
+       "default": "",
+       "max": 20000,
+       "rows": 14
+      }
+     ],
+     "default": [
+      {
+       "slug": "planning-a-concrete-driveway",
+       "title": "Planning a Concrete Driveway: Questions to Ask Before You Pour",
+       "show": true,
+       "cat": "Concrete",
+       "date": "2026-12-21",
+       "desc": "What to think about before installing a new concrete driveway in New Jersey: layout, drainage, finish and timing.",
+       "body": "A concrete driveway should last for many years, so a little planning up front goes a long way. These are the questions worth answering before any concrete is poured.\n\n## How will you use it?\n\nThink about how many cars you park, whether larger vehicles will use it, and where people will walk. The answers shape the width, layout and whether a separate walkway makes sense.\n\n## Where will the water go?\n\nRain and melting snow need somewhere to go. Slope and drainage are planned before the pour so water runs away from the house and garage.\n\n## Which finish do you want?\n\nA plain broom finish is practical and slip-resistant. Stamped and decorative finishes can add character. Ask your contractor which finishes are available for your project.\n\n## What about the weather?\n\nConcrete needs the right conditions to cure well. Your contractor will plan the pour around the weather and tell you when the driveway is ready to use.\n\nReady to talk about your driveway? Request a free estimate and add photos of the area if you can."
+      },
+      {
+       "slug": "extension-or-move",
+       "title": "Extension or Move? How to Decide When You Need More Space",
+       "show": true,
+       "cat": "Extensions",
+       "date": "2026-12-21",
+       "desc": "A practical guide for New Jersey homeowners weighing a home extension against moving house.",
+       "body": "When a home starts to feel small, the choice is often between extending and moving. Here are the factors worth weighing.\n\n## Do you like where you live?\n\nIf you value your neighborhood, schools and commute, extending lets you keep them while gaining the space you need.\n\n## Is there room to build?\n\nYour lot size, setbacks and local zoning rules affect what can be added. A contractor can help you understand the options during an initial consultation.\n\n## What do you actually need?\n\nList the rooms or space you are missing. Sometimes a well-planned extension or renovation solves the problem more simply than expected.\n\n## Get a clear picture first\n\nA free estimate is a low-pressure way to understand scope before you decide. Share your ideas and any photos or plans you already have."
+      },
+      {
+       "slug": "preparing-for-a-construction-consultation",
+       "title": "How to Prepare for a Construction Consultation",
+       "show": true,
+       "cat": "Planning",
+       "date": "2026-12-21",
+       "desc": "What to bring and what to ask at your first meeting with a general contractor.",
+       "body": "A first consultation is your chance to explain the project and understand how your contractor works. A little preparation makes it far more useful.\n\n## Bring what you have\n\n- Photos of the area or property\n- Any drawings, sketches or plans\n- Examples of finishes or homes you like\n- A rough budget range and preferred timeline\n\n## Ask about the process\n\n- How will we communicate during the project?\n- Who is my main point of contact?\n- What happens after the estimate?\n- Is the contractor licensed and insured?\n\n## Be open about priorities\n\nTell your contractor what matters most, whether that is schedule, budget or a particular finish. It helps them plan the right scope."
+      }
+     ],
+     "item": "article",
+     "most": 100,
+     "fixed": false,
+     "title": "title",
+     "slug": true
+    }
+   ]
+  },
+  {
+   "key": "contact",
+   "title": "Phone, email and license",
+   "help": "Changes everywhere on the website at once.",
+   "page": "contact",
+   "fields": [
+    {
+     "key": "phone",
+     "label": "Phone number",
+     "type": "phone",
+     "default": "(732) 642-9879",
+     "max": null,
+     "need": true
+    },
+    {
+     "key": "whatsapp",
+     "label": "WhatsApp number that receives the forms",
+     "type": "phone",
+     "default": "(732) 642-9879",
+     "max": null,
+     "need": true
+    },
+    {
+     "key": "email",
+     "label": "Email",
+     "type": "email",
+     "default": "info@hayatbuilderllc.com",
+     "max": null,
+     "need": true
+    },
+    {
+     "key": "area",
+     "label": "Area",
+     "type": "text",
+     "default": "New Jersey, USA",
+     "max": 80,
+     "need": true
+    },
+    {
+     "key": "license",
+     "label": "NJ license number",
+     "type": "code",
+     "default": "13VH13817900",
+     "max": 30,
+     "need": true
+    }
+   ]
+  },
+  {
+   "key": "hours",
+   "title": "Consultation hours and holidays",
+   "help": "The days and times customers can ask for on the booking page. All times are New Jersey time.",
+   "page": "book-consultation",
+   "fields": [
+    {
+     "key": "week",
+     "label": "Open hours",
+     "type": "week",
+     "default": {
+      "sunday": null,
+      "monday": [
+       9,
+       17
+      ],
+      "tuesday": [
+       9,
+       17
+      ],
+      "wednesday": [
+       9,
+       17
+      ],
+      "thursday": [
+       9,
+       17
+      ],
+      "friday": [
+       9,
+       17
+      ],
+      "saturday": [
+       9,
+       17
+      ]
+     },
+     "max": null
+    },
+    {
+     "key": "slotMinutes",
+     "label": "Length of one appointment",
+     "type": "select",
+     "default": "60",
+     "max": null,
+     "options": {
+      "30": "30 minutes",
+      "60": "1 hour",
+      "90": "1 hour 30 minutes",
+      "120": "2 hours"
+     }
+    },
+    {
+     "key": "leadDays",
+     "label": "Earliest booking",
+     "type": "select",
+     "default": "1",
+     "max": null,
+     "options": {
+      "0": "The same day",
+      "1": "The next day",
+      "2": "2 days ahead",
+      "3": "3 days ahead",
+      "7": "1 week ahead"
+     }
+    },
+    {
+     "key": "horizonDays",
+     "label": "Latest booking",
+     "type": "select",
+     "default": "60",
+     "max": null,
+     "options": {
+      "30": "30 days ahead",
+      "60": "60 days ahead",
+      "90": "90 days ahead",
+      "180": "6 months ahead"
+     }
+    },
+    {
+     "key": "holidays",
+     "label": "Closed on these holidays every year",
+     "type": "multi",
+     "default": [
+      "New Year's Day",
+      "Memorial Day",
+      "Independence Day",
+      "Labor Day",
+      "Thanksgiving",
+      "Christmas Day"
+     ],
+     "max": null,
+     "options": [
+      "New Year's Day",
+      "Martin Luther King Jr. Day",
+      "Presidents' Day",
+      "Memorial Day",
+      "Juneteenth",
+      "Independence Day",
+      "Labor Day",
+      "Columbus Day",
+      "Veterans Day",
+      "Thanksgiving",
+      "Day after Thanksgiving",
+      "Christmas Eve",
+      "Christmas Day",
+      "New Year's Eve"
+     ]
+    },
+    {
+     "key": "closedDates",
+     "label": "Other days you are closed",
+     "type": "list",
+     "fields": [
+      {
+       "key": "from",
+       "label": "First day",
+       "type": "date",
+       "default": "",
+       "max": null,
+       "need": true
+      },
+      {
+       "key": "to",
+       "label": "Last day (leave empty for one day)",
+       "type": "date",
+       "default": "",
+       "max": null
+      },
+      {
+       "key": "reason",
+       "label": "Reason customers see, for example: vacation",
+       "type": "text",
+       "default": "",
+       "max": 60
+      }
+     ],
+     "default": [],
+     "item": "closed days",
+     "most": 60,
+     "fixed": false,
+     "title": "from"
+    }
+   ]
+  }
+ ],
+ "photos": {
+  "front_wide": {
+   "src": "/assets/img/home-front-wide-400.webp",
+   "alt": "Two-story white stucco home with stone base, black windows and a long concrete driveway, built by Hayat Builder"
+  },
+  "elevation": {
+   "src": "/assets/img/home-front-elevation-400.webp",
+   "alt": "Front elevation of a new Hayat Builder home with twin gables, black entry door and stone steps"
+  },
+  "drive_garage": {
+   "src": "/assets/img/driveway-garage-400.webp",
+   "alt": "Wide concrete driveway leading to a black garage door, with stone retaining walls"
+  },
+  "drive_side": {
+   "src": "/assets/img/driveway-side-400.webp",
+   "alt": "Concrete driveway running along the side of a new home beside a stone-faced planter wall"
+  },
+  "garage_add": {
+   "src": "/assets/img/garage-addition-400.webp",
+   "alt": "Garage wing with a second-floor addition and black-framed windows"
+  },
+  "three_q": {
+   "src": "/assets/img/home-three-quarter-400.webp",
+   "alt": "Three-quarter view of a completed Hayat Builder home with concrete driveway and front steps"
+  },
+  "entry": {
+   "src": "/assets/img/home-entry-portrait-400.webp",
+   "alt": "Front entry of a new home with stone steps, black railings and black double door"
+  },
+  "garage_drive_p": {
+   "src": "/assets/img/garage-driveway-portrait-400.webp",
+   "alt": "Garage and concrete driveway of a new two-story home"
+  },
+  "side_drive_p": {
+   "src": "/assets/img/side-driveway-portrait-400.webp",
+   "alt": "Concrete side driveway and stone retaining wall along a new home"
+  },
+  "finished": {
+   "src": "/assets/img/home-finished-400.webp",
+   "alt": "Finished two-story white home with black windows, a stone entry, front steps and a concrete driveway"
+  },
+  "building": {
+   "src": "/assets/img/build-progress-400.webp",
+   "alt": "Two-story home under construction with scaffolding around the front and builders at work"
+  },
+  "garage_car_p": {
+   "src": "/assets/img/garage-car-portrait-400.webp",
+   "alt": "Garage wing and front walkway of a newly built home"
+  }
+ }
+}

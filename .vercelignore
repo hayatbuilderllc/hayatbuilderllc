@@ -2,8 +2,7 @@
 # A copy in the site root would be public, so it is never deployed.
 /admin.html
 
-# Source and notes that visitors do not need. Anything not listed here is public on the live site.
-/_build
+# Not needed for a deployment. The public site is only what _build/build.py puts in dist/.
 /supabase
 /*.md
 /push-to-github.sh

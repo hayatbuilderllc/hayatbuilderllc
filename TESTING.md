@@ -20,6 +20,8 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 | 3D explorer | Loads only on click, rotate / zoom / reset, each of the 6 hotspots moves the camera to its part and links to its service page; an up or down swipe on a phone still scrolls the page |
 | Client login without backend | Clear "not connected" message; password reset explains the same |
 | Admin panel | Locked with the starting password and when signed out; search, status, notes, files, delete, Copy CSV; a second confirmed booking at the same time is refused and the time shows as booked on the calendar |
+| Website editor (23 December 2026, phone size, real functions, in-memory database) | Locked with the starting password; edit, add a service, upload a photo, reorder, preview, publish, bring back an earlier version; unfinished entries and a wrong Vercel link are refused; edits from two devices do not overwrite each other; typed HTML shows as text; 40 random bad inputs build without errors |
+| Starting content | The built pages show the same as before the editor was added |
 
 ## Lighthouse (mobile emulation, local server)
 | Page | Performance | Accessibility | Best practices | SEO |

@@ -52,8 +52,8 @@
     const body = encodeURIComponent(summary + (files.length ? `\n\nI have ${files.length} file(s) to share and will attach them to this email.` : ''));
     out.innerHTML = `<div class="status" role="status"><p><b>One last step: press send in WhatsApp.</b> We opened a chat with Hayat Builder and wrote your details for you. Your reference is <b>${esc(reference)}</b>.</p>
       <p data-saved>${files.length ? (saving ? 'Uploading your files. Please keep this page open.' : 'WhatsApp links cannot carry files, so please attach your photos or plans in the chat.') : ''}</p>
-      <div class="row"><a class="btn btn-wa" href="${wa}" target="_blank" rel="noopener">Open WhatsApp again</a><a class="btn btn-ghost" href="mailto:info@hayatbuilderllc.com?subject=${subject}&body=${body}">Send by email instead</a><button class="btn btn-ghost" type="button" data-copy>Copy details</button></div>
-      <p class="muted" style="margin:12px 0 0;font-size:.88rem">No WhatsApp? Call (732) 642-9879.</p></div>`;
+      <div class="row"><a class="btn btn-wa" href="${wa}" target="_blank" rel="noopener">Open WhatsApp again</a><a class="btn btn-ghost" href="mailto:${C.email}?subject=${subject}&body=${body}">Send by email instead</a><button class="btn btn-ghost" type="button" data-copy>Copy details</button></div>
+      <p class="muted" style="margin:12px 0 0;font-size:.88rem">No WhatsApp? Call ${C.phone}.</p></div>`;
     $('[data-copy]', out).onclick = e => navigator.clipboard?.writeText(text).then(() => e.target.textContent = 'Copied', () => e.target.textContent = 'Copy not allowed here');
     if (!saving) return;
     const { state, files: sent } = await saving, note = $('[data-saved]', out);

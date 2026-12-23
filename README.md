@@ -1,17 +1,13 @@
 # Hayat Builder LLC website
 
-Static, multipage HTML/CSS/JS site, generated from one content file, ready to deploy on Vercel.
-No framework or build step is needed to serve it; Python 3 is only needed to regenerate pages.
+Static, multipage HTML/CSS/JS site. Vercel builds it with Python 3 (no packages) from `_build/content.py` plus what the owner
+published in the admin panel. The pages are not in this repository: they are made in `dist/`, the only folder that is public.
 
 ## Structure
 ```
-index.html, about.html, services.html, services/*.html, projects.html, projects/*.html,
-process.html, testimonials.html, service-areas.html, blog.html, blog/*.html, contact.html,
-free-estimate.html, book-consultation.html, client-login.html, client-dashboard.html,
-admin-portal.html, privacy-policy.html, terms-of-use.html, 404.html
 assets/css/site.css     design system (colours, type, components, motion, reduced-motion)
-assets/js/config.js     public settings: form endpoint, analytics IDs, consultation hours, reviews
-assets/js/hours.js      works out open days and times from config.js; the server uses the same file
+assets/js/config.js     public settings: form endpoint, analytics IDs; the build adds contact details and hours
+assets/js/hours.js      works out open days and times; the server uses the same file
 assets/js/main.js       navigation, mega menu, mobile menu, reveals, gallery + lightbox, helper, consent
 assets/css/motion.css  motion + UX layer: page transitions, card spotlight, form polish
 assets/css/phone.css   phone layout (820px and below): first screens, menu bar, cards, forms; not loaded into the desktop layout
@@ -20,15 +16,19 @@ assets/js/home.js       Blueprint-to-Reality (plain JS) + the 3D explorer's mark
 assets/js/house3d.js    the 3D house itself: shapes, textures, light, camera (Three.js); loaded only on request
 assets/js/forms.js      estimate builder, consultation booking, quick contact
 assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
+assets/js/editor.js     website editor in the admin panel (styles in assets/css/editor.css)
 assets/js/portal.js     admin panel; client login and dashboard (preview only, not built yet)
 assets/img/             logo and project photos; the -400/-800/-1200 AVIF and WebP files are generated
 assets/fonts/           Manrope and Cormorant Garamond, self-hosted (both SIL Open Font License)
 _build/images.py        makes the small photo versions; run it after adding a JPG to assets/img
-_build/content.py       ALL company facts, services, projects, FAQs, articles (edit here)
-_build/build.py         page templates; run to regenerate every .html, sitemap.xml and robots.txt
+_build/content.py       starting content: company facts, services, projects, FAQs, articles, hours
+_build/schema.py        what the website editor can change, with every starting text
+_build/build.py         page templates; makes dist/, api/_admin.html, api/_content.json and the policy in vercel.json
 api/enquiries.js        checks and saves the website's forms; lists confirmed consultation times
 api/admin-data.js       enquiries and bookings for the signed-in admin panel
 api/backup.js           daily copy of all enquiries to the private Vercel Blob store (cron in vercel.json)
+api/admin-content.js    website editor: save, preview, publish, bring back a version (checks in api/_content.js)
+api/site_preview.py     draft pages for the editor's preview
 api/_db.js              connection from these functions to Supabase
 api/admin*.js           admin sign-in, sign-out and the protected /admin page (HTML in api/_admin.html)
 supabase/migrations/    database tables, access rules and the private file bucket
@@ -37,15 +37,24 @@ vercel.json             clean URLs, caching, security headers, redirects
 ```
 
 ## Edit content
-1. Change `_build/content.py` (or templates in `_build/build.py`).
-2. Run `python3 _build/build.py` from the site root.
-3. Preview with clean URLs: `npx serve` and open the address it prints.
+The owner edits the site in the admin panel under "Edit website". In code:
+1. Change `_build/content.py`, `_build/schema.py` or the templates in `_build/build.py`.
+2. Run `python3 _build/build.py` from the site root and commit `api/_admin.html`, `api/_content.json` and `vercel.json` if they changed.
+   A deployment with an old copy of these stops with a message.
+3. Preview with `npx serve dist`.
 
-Reviews and before/after pairs are added in `assets/js/config.js` (`testimonials`, `beforeAfter`).
-Those sections, and the links to them, are left out while the lists are empty. Run the build after changing them.
-
-Consultation hours, holidays and other closed dates are in `consultationHours` in `assets/js/config.js`.
-No rebuild is needed for these.
+## Website editor
+- Drafts and published versions are in the Supabase tables `site_drafts` and `site_versions`. They hold only what differs from the
+  starting content, so a change in code still shows wherever the owner has not edited that part.
+- Publish saves a version, then calls a Vercel Deploy Hook. The build reads the newest version and makes static pages, so visitors and
+  Google never depend on the database. If the database or the build fails, the live site stays as it was.
+- The Deploy Hook link is pasted once in the panel ("Connect publishing") and kept in the private Blob store (`admin/publish-link-production.json`).
+- New photos are made small in the browser and kept in the public `site-photos` bucket. The build copies the used ones into `dist/`.
+- Preview deployments have their own drafts and versions, and never change the live site.
+- Everything typed is stored as plain text, checked in `api/_content.js` and escaped by the build.
+- Like customer details, the editor is locked until the starting password has been changed.
+- To add an editable text: add a field in `_build/schema.py` and use it in the template as `TX["section"]["key"]`.
+- Not editable there: legal pages, colours, fonts, and the fixed wording of the forms.
 
 ZIP codes and New Jersey towns come from `assets/js/nj-places.js`. Refresh them about once a year with
 `pip install zipcodes && python3 _build/nj_places.py`, then run the build.
@@ -54,7 +63,7 @@ Write internal links with `.html` in the templates: the build turns them into th
 
 ## Deploy (staging first)
 1. Push this folder to a new branch of the Hayat repository (keep the current site as a backup).
-2. Import into Vercel as a preview deployment. No build command; output directory is the root.
+2. Import into Vercel as a preview deployment. The build command and output folder are in `vercel.json`.
 3. Set the production domain in `_build/content.py` (`base_url`, currently `https://www.njhomerenovation.com`), rebuild, redeploy.
 4. Submit `sitemap.xml` in Google Search Console.
 

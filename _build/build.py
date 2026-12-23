@@ -1,30 +1,120 @@
 #!/usr/bin/env python3
-"""Generates the Hayat Builder static site from content.py.
-Run:  python3 _build/build.py   (from the site root). Output: the .html files beside _build/."""
-import base64, datetime, glob, hashlib, html, json, os, re
-from content import SITE, IMG, SERVICES, PROJECTS, GALLERY_TAGS, CATEGORIES, WHY, PROCESS, POSTS
+"""Generates the Hayat Builder site into dist/ from content.py plus what the owner published in the admin panel.
+Run:  python3 _build/build.py   (from the site root). Vercel runs the same command for every deployment.
+Also refreshes api/_admin.html, api/_content.json and the policy in vercel.json: commit those when they change."""
+import base64, copy, datetime, glob, hashlib, html, json, os, re, shutil, sys, time, urllib.request
+import content as start
+import schema
+from content import IMG, CATEGORIES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DIST = os.path.join(ROOT, "dist")
+SUPABASE_URL = "https://xiqdfcmnftkczchhbknw.supabase.co"
+PHOTO_URL = SUPABASE_URL + "/storage/v1/object/public/site-photos/"  # where photos added in the editor are kept
 E = html.escape
 
-def has_content(key):
-    """False while a list in assets/js/config.js (testimonials, beforeAfter) is empty."""
-    cfg = open(os.path.join(ROOT, "assets/js/config.js")).read()
-    return not re.search(rf"^\s*{key}:\s*\[\s*\]", cfg, re.M)
-HAS_REVIEWS, HAS_COMPARE = has_content("testimonials"), has_content("beforeAfter")
+def rich(text):
+    """A heading typed in the editor: always escaped, then *stars* become the accent style."""
+    return re.sub(r"\*([^*\n]+)\*", r"<em>\1</em>", E(text, quote=False))
+def paragraphs(text):
+    return [t.strip() for t in re.split(r"\n\s*\n", text) if t.strip()]
+def rows(text):
+    return [t.strip() for t in text.split("\n") if t.strip()]
+
+# ---------- content: the starting values with the owner's changes on top ----------
+def defaults(fields):
+    return {f["key"]: copy.deepcopy(f["default"]) for f in fields}
+
+def merged(changes):
+    """Every section of the editor with its current value. Parts that no longer exist are ignored."""
+    out = {}
+    for sec in schema.SECTIONS:
+        out[sec["key"]] = defaults(sec["fields"])
+        for k, v in (changes.get(sec["key"]) or {}).items():
+            if k in out[sec["key"]]: out[sec["key"]][k] = v
+    return out
+
+def tel(phone):
+    d = re.sub(r"\D", "", phone)
+    return "1" + d if len(d) == 10 else d
+
+def apply(changes, preview=None):
+    """Load the content the pages are made from. preview: the ending for links when the pages are a draft preview."""
+    global SITE, TX, SERVICES, SHOWN, PROJECTS, POSTS, GALLERY, REVIEWS, COMPARE, WHY, PROCESS, ORDER, UPLOADS, SWAPS, HOURS, PREVIEW, PAGES, ONLY, FILES
+    PREVIEW, PAGES, ONLY, FILES = preview, [], None, {}
+    c = merged(changes)
+    UPLOADS = {k: v for k, v in (changes.get("photos") or {}).items() if re.fullmatch(r"u_[0-9a-f]{16}", k)}
+    TX = c
+
+    SITE = dict(start.SITE)
+    new = c["contact"]
+    old_tel, lic = tel(SITE["phone"]), "13VH13817900"
+    # Contact details also appear inside texts and page descriptions, so finish() swaps them in every page.
+    SWAPS = []
+    if new["phone"] != SITE["phone"]: SWAPS += [(E(SITE["phone"]), E(new["phone"])), ("+" + old_tel, "+" + tel(new["phone"])), ("+1-732-642-9879", "+" + tel(new["phone"]))]
+    if new["email"] != SITE["email"]: SWAPS.append((E(SITE["email"]), E(new["email"])))
+    if new["license"] != lic: SWAPS.append((lic, E(new["license"])))
+    SITE.update(area=new["area"])
+
+    original = {s["slug"]: s for s in start.SERVICES}
+    for sec in ("services", "projects", "posts"):  # new entries get their address when they are published
+        for i, it in enumerate(c[sec]["items"]): it["slug"] = it.get("slug") or f"new-{i + 1}"
+    SERVICES = []
+    for it in c["services"]["items"]:
+        o = original.get(it["slug"], {})
+        s = {**o, "slug": it["slug"], "name": it["name"], "h1": it["name"], "icon": it["icon"], "short": it["short"], "intro": it["intro"], "show": it["show"],
+             "img": it["img"], "card": it["card"], "fig": it["side"], "wide": "fig" in o, "img2": o.get("img2", it["side"]), "figcap": it["figcap"], "cat": o.get("cat"),
+             "body": paragraphs(it["body"]), "benefits": rows(it["benefits"]), "faqs": [(q["q"], q["a"]) for q in it["faqs"]]}
+        if it["name"] != o.get("name"): s["title"] = f'{it["name"]} in New Jersey | Hayat Builder LLC'
+        if it["short"] != o.get("short") or "desc" not in s: s["desc"] = it["short"]
+        SERVICES.append(s)
+    # The original pages are linked from the 3D house, so they always exist.
+    SERVICES += [{**s, "show": False, "fig": s.get("fig", s["img2"]), "wide": "fig" in s, "card": s.get("card", s["img"]), "figcap": s.get("figcap", "")}
+                 for k, s in original.items() if k not in {x["slug"] for x in SERVICES}]
+    SHOWN = [s for s in SERVICES if s["show"]]
+
+    PROJECTS = [{**p, "category": (p["tags"] or ["Project"])[0], "description": paragraphs(p["description"]), "scope": rows(p["scope"])} for p in c["projects"]["items"] if p["show"]]
+    GALLERY = c["gallery"]["items"]
+    REVIEWS, COMPARE = c["reviews"]["items"], c["compare"]["items"]
+    WHY = [(ic, i["title"], i["text"]) for (ic, _, _), i in zip(start.WHY, c["why"]["items"])]
+    PROCESS = [(ic, i["title"], i["text"], i["photo"]) for (ic, _, _), i in zip(start.PROCESS, c["process"]["items"])]
+    POSTS = [p for p in c["posts"]["items"] if p["show"]]
+    ids = [i for i, _ in schema.LAYOUT]
+    ORDER = [x["id"] for x in c["layout"]["home"] if x["show"] and x["id"] in ids]
+    ORDER += [i for i in ids if i not in {x["id"] for x in c["layout"]["home"]}]  # parts added to the site later
+    h = c["hours"]
+    HOURS = {**h, **{k: int(h[k]) for k in ("slotMinutes", "leadDays", "horizonDays")}}
+
+def photo(key):
+    """(file name, description, width, height). A photo that is gone falls back to the main house photo."""
+    if key in UPLOADS:
+        u = UPLOADS[key]
+        return key, u["alt"], u["w"], u["h"]
+    return IMG.get(key) or IMG["front_wide"]
+def photo_dir(key, R):
+    return PHOTO_URL if PREVIEW is not None and key in UPLOADS else R + "assets/img/"
 
 def finish(doc, R):
     """Link straight to the final URLs (vercel.json has cleanUrls), and version CSS/JS because they are cached for a year."""
     def link(m):
         path = m[1] if m[1] != "index" else ""
+        if PREVIEW is not None:
+            q, _, frag = (m[2] or "").partition("#")
+            return f'href="/preview/{path}{q}{"&" if q else "?"}{PREVIEW}{"#" + frag if frag else ""}"'
         return f'href="{R}{path}{m[2]}"' if R + path else f'href="./{m[2]}"'
     doc = re.sub(rf'href="{re.escape(R)}([\w/-]+)\.html([?#][^"]*)?"', lambda m: link([m[0], m[1], m[2] or ""]), doc)
+    for a, b in SWAPS: doc = doc.replace(a, b)
     def ver(m):
-        if m[2] == "js/config.js": return m[0]  # not cached, so it can be edited without a rebuild
+        if m[2] == "js/config.js": return m[0]  # not cached, because every publish can change it
         h = hashlib.sha256(open(os.path.join(ROOT, "assets", m[2]), "rb").read()).hexdigest()[:8]
         return f'{m[1]}assets/{m[2]}?v={h}"'
     return re.sub(rf'((?:href|src)="{re.escape(R)})assets/((?:css|js)/[\w.-]+)"', ver, doc)
-PAGES = []  # (path, priority) for the sitemap
+
+def config_js():
+    """config.js with the contact details and hours added. Read by the pages."""
+    c = TX["contact"]
+    extra = {"phone": c["phone"], "tel": "+" + tel(c["phone"]), "email": c["email"], "license": c["license"], "whatsapp": tel(c["whatsapp"]), "consultationHours": HOURS}
+    return open(os.path.join(ROOT, "assets/js/config.js")).read() + "Object.assign(window.HB_CONFIG, " + json.dumps(extra, indent=2) + ");\n"
 
 # ---------- icons (custom line icons, 24px grid) ----------
 ICONS = {
@@ -65,24 +155,26 @@ SIZES = {
 
 def variants(base, R, ext):
     """srcset from the files _build/images.py generated, smallest first."""
+    if base in UPLOADS:  # WebP, or JPEG from browsers that cannot make WebP
+        return ", ".join(f"{photo_dir(base, R)}{base}-{w}.{ext} {w}w" for w in UPLOADS[base]["sizes"]) if ext == UPLOADS[base]["ext"] else ""
     found = glob.glob(os.path.join(ROOT, "assets/img", f"{base}-[0-9]*.{ext}"))
     ws = sorted(int(f.rsplit("-", 1)[1].split(".")[0]) for f in found)
     return ", ".join(f"{R}assets/img/{base}-{w}.{ext} {w}w" for w in ws)
 
 def sources(key, R, size, media=""):
-    base = IMG[key][0]
+    base = photo(key)[0]
     m = f' media="{media}"' if media else ''
-    return "".join(f'<source{m} type="image/{ext}" srcset="{variants(base, R, ext)}" sizes="{SIZES[size]}">' for ext in ("avif", "webp"))
+    return "".join(f'<source{m} type="image/{ext.replace("jpg", "jpeg")}" srcset="{variants(base, R, ext)}" sizes="{SIZES[size]}">' for ext in ("avif", "webp", "jpg") if variants(base, R, ext))
 
 def pic(key, R, cls="", loading="lazy", alt=None, prio=False, size="half", phone=None):
     """phone: another photo to show instead on narrow screens."""
-    base, a, w, h = IMG[key]
+    base, a, w, h = photo(key)
     alt = a if alt is None else alt
     fp = ' fetchpriority="high"' if prio else ''
     c = f' class="{cls}"' if cls else ''
     ph = sources(phone, R, size, "(max-width: 760px)") if phone else ''
     return (f'<picture>{ph}{sources(key, R, size)}'
-            f'<img{c} src="{R}assets/img/{base}.jpg" alt="{E(alt)}" width="{w}" height="{h}" loading="{loading}" decoding="async"{fp}></picture>')
+            f'<img{c} src="{photo_dir(key, R)}{base}.jpg" alt="{E(alt)}" width="{w}" height="{h}" loading="{loading}" decoding="async"{fp}></picture>')
 
 def ar():
     return '<span class="ar" aria-hidden="true">→</span>'
@@ -100,7 +192,7 @@ def org_schema():
         "areaServed": {"@type": "State", "name": "New Jersey"},
         "address": {"@type": "PostalAddress", "addressRegion": "NJ", "addressCountry": "US"},
         "hasOfferCatalog": {"@type": "OfferCatalog", "name": "Construction services",
-            "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": s["name"]}} for s in SERVICES]},
+            "itemListElement": [{"@type": "Offer", "itemOffered": {"@type": "Service", "name": s["name"]}} for s in SHOWN]},
     }
 
 def crumbs_schema(items):
@@ -119,8 +211,8 @@ def header(R, cur, light=False):
         else:
             ac = ' aria-current="page"' if cur == href else ''
             links.append(f'<a href="{R}{href}"{ac}>{name}</a>')
-    mega = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s["img"], R, alt="", size="thumb")}<b>{E(s["name"])}</b><small>{E(s["short"])}</small></a>' for s in SERVICES)
-    tiles = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s.get("card", s["img"]), R, alt="", size="thumb")}<b>{E(s["name"])}</b></a>' for s in SERVICES)
+    mega = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s["img"], R, alt="", size="thumb")}<b>{E(s["name"])}</b><small>{E(s["short"])}</small></a>' for s in SHOWN)
+    tiles = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s.get("card", s["img"]), R, alt="", size="thumb")}<b>{E(s["name"])}</b></a>' for s in SHOWN)
     more = [("Service Areas", "service-areas.html"), ("Blog & Insights", "blog.html"), ("Book a Consultation", "book-consultation.html")]
     mob = "".join(f'<a href="{R}{h}"{" aria-current=page" if cur == h or (n == "Services" and cur == "services") else ""}>{E(n)}</a>' for n, h in NAV + more)
     return f'''<a class="skip" href="#main">Skip to content</a>
@@ -151,17 +243,17 @@ def header(R, cur, light=False):
 </div>'''
 
 def footer(R):
-    reviews = f'<li><a href="{R}testimonials.html">Testimonials</a></li>' if HAS_REVIEWS else ""
-    svc = "".join(f'<li><a href="{R}services/{s["slug"]}.html">{E(s["name"])}</a></li>' for s in SERVICES)
+    reviews = f'<li><a href="{R}testimonials.html">Testimonials</a></li>' if REVIEWS else ""
+    svc = "".join(f'<li><a href="{R}services/{s["slug"]}.html">{E(s["name"])}</a></li>' for s in SHOWN)
     return f'''<footer class="ftr blueprint">
  <div class="wrap">
-  <p class="big">Your Vision. <em>Our Expertise.</em></p>
+  <p class="big">{rich(TX["pages"]["footer_line"])}</p>
   <div class="row" style="margin-bottom:56px"><a class="btn btn-gold" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}book-consultation.html">Book a Consultation</a></div>
   <div class="cols">
-   <div><img class="logo" src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="84" height="84" loading="lazy"><p>General contractor serving New Jersey with new homes, extensions, concrete work and renovations.</p><p>Licensed &amp; Insured<br>{SITE["license_full"]}</p></div>
+   <div><img class="logo" src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="84" height="84" loading="lazy"><p>{rich(TX["pages"]["footer_text"])}</p><p>Licensed &amp; Insured<br>{SITE["license_full"]}</p></div>
    <div><h2 class="fh">Company</h2><ul><li><a href="{R}about.html">About Us</a></li><li><a href="{R}projects.html">Projects</a></li><li><a href="{R}process.html">Our Process</a></li>{reviews}<li><a href="{R}service-areas.html">Service Areas</a></li><li><a href="{R}blog.html">Blog &amp; Insights</a></li><li><a href="/admin">Admin Portal</a></li></ul></div>
    <div><h2 class="fh">Services</h2><ul>{svc}</ul></div>
-   <div><h2 class="fh">Contact</h2><ul><li><a href="tel:{SITE["tel"]}" data-track="phone_click">{SITE["phone"]}</a></li><li><a href="mailto:{SITE["email"]}" data-track="email_click">{SITE["email"]}</a></li><li>{SITE["area"]}</li><li><a href="{R}contact.html">Contact page</a></li></ul></div>
+   <div><h2 class="fh">Contact</h2><ul><li><a href="tel:{SITE["tel"]}" data-track="phone_click">{SITE["phone"]}</a></li><li><a href="mailto:{SITE["email"]}" data-track="email_click">{SITE["email"]}</a></li><li>{E(SITE["area"])}</li><li><a href="{R}contact.html">Contact page</a></li></ul></div>
   </div>
   <div class="base"><span>© <span data-year>2026</span> Hayat Builder LLC. All rights reserved.</span><nav aria-label="Legal"><a href="{R}privacy-policy.html">Privacy Policy</a><a href="{R}terms-of-use.html">Terms of Use</a><a href="{R}sitemap.xml">Sitemap</a></nav></div>
  </div>
@@ -201,11 +293,12 @@ def loader(R):
 SPECULATION = json.dumps({"prefetch": [{"where": {"and": [{"href_matches": "/*"}, {"not": {"href_matches": "/admin*"}}, {"not": {"href_matches": "/api/*"}}, {"not": {"href_matches": "/client-*"}}]}, "eagerness": "moderate"}]})
 
 def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), noindex=False, chrome=True, prio=0.6):
-    depth = path.count("/")
-    R = "/" if path == "404.html" else "../" * depth  # 404 is served at any depth
+    if ONLY is not None and path != ONLY: return
+    R = "/" if path == "404.html" or PREVIEW is not None else "../" * path.count("/")  # 404 is served at any depth
+    noindex = noindex or PREVIEW is not None
     canon = SITE["base_url"] + "/" + ("" if path == "index.html" else path.replace(".html", ""))
     sch = [org_schema()] + (schema or [])
-    ld = "".join(f'<script type="application/ld+json">{json.dumps(s, ensure_ascii=False)}</script>' for s in sch)
+    ld = "".join(f'<script type="application/ld+json">{json.dumps(s, ensure_ascii=False).replace("<", chr(92) + "u003c")}</script>' for s in sch)
     rob = '<meta name="robots" content="noindex, nofollow">' if noindex else '<meta name="robots" content="index, follow">'
     js = "".join(f'<script src="{R}assets/js/{s}" defer></script>' for s in scripts)
     doc = f'''<!DOCTYPE html>
@@ -243,9 +336,7 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
 </body>
 </html>
 '''
-    out = os.path.join(ROOT, path)
-    os.makedirs(os.path.dirname(out), exist_ok=True)
-    open(out, "w").write(finish(doc, R))
+    FILES[path] = finish(doc, R)
     if not noindex:
         PAGES.append((path, prio))
 
@@ -258,7 +349,8 @@ def phero(R, kicker, h1, lead, crumbs, img=None, phone=None, short=False):
 <ol class="crumbs" aria-label="Breadcrumb">{cr}</ol>
 <p class="kicker fade-in">{E(kicker)}</p><h1 class="fade-in d1">{h1}</h1><p class="lead fade-in d2">{lead}</p></div></section>'''
 
-def cta_band(R, title="Let's Build Something Great Together", text="Tell us about your project and request a free, no-obligation estimate.", btn="Get a Free Estimate", href="free-estimate.html"):
+def cta_band(R, title=None, text=None, btn="Get a Free Estimate", href="free-estimate.html"):
+    title, text = title or rich(TX["pages"]["cta_title"]), text or rich(TX["pages"]["cta_text"])
     return f'''<section class="cta-band blueprint"><div class="wrap">
 <div class="rv"><p class="kicker">Free estimates</p><h2>{title}</h2><p class="lead" style="margin-top:14px">{text}</p></div>
 <div class="row rv"><a class="btn btn-gold" href="{R}{href}">{btn} {ar()}</a><a class="btn btn-line" href="tel:{SITE["tel"]}" data-track="phone_click">Call {SITE["phone"]}</a></div>
@@ -267,11 +359,11 @@ def cta_band(R, title="Let's Build Something Great Together", text="Tell us abou
 def svc_cards(R, swipe=False):
     """swipe: on phones the cards become a side-scrolling row instead of a long stack."""
     out = []
-    for i, s in enumerate(SERVICES):
-        k = s.get("card", s["img"])
+    for i, s in enumerate(SHOWN):
+        k = s["card"]
         pts = "".join(f"<li>{E(b)}</li>" for b in s["benefits"][:3])
         out.append(f'''<a class="svc rv" href="{R}services/{s["slug"]}.html" style="transition-delay:{i*.06:.2f}s">
-<div class="im">{pic(k, R, alt=IMG[k][1], size="half" if i < 2 else "card")}</div>
+<div class="im">{pic(k, R, alt=photo(k)[1], size="half" if i < 2 else "card")}</div>
 <div class="bd">{icon(s["icon"])}<h3>{E(s["name"])}</h3><p>{E(s["short"])}</p><ul class="pts">{pts}</ul><span class="link">Discover service {ar()}</span></div></a>''')
     cards = f'<div class="svcs{" swipe" if swipe else ""}">{"".join(out)}</div>'
     return cards + ('<p class="swipe-hint" aria-hidden="true"><i></i>Swipe to see every service</p>' if swipe else '')
@@ -287,7 +379,7 @@ HOUSE_STAGES = '''<svg viewBox="0 0 520 200" aria-hidden="true">
 </svg>'''
 
 def process_block(R, light=False):
-    steps = "".join(f'<li class="st rv" data-step="{i}"><div class="dot">{icon(ic, "ic")}</div><div><span class="n">Stage {i+1}</span><h3>{E(t)}</h3><p>{E(d)}</p></div></li>' for i, (ic, t, d) in enumerate(PROCESS))
+    steps = "".join(f'<li class="st rv" data-step="{i}"><div class="dot">{icon(ic, "ic")}</div><div><span class="n">Stage {i+1}</span><h3>{E(t)}</h3><p>{E(d)}</p></div></li>' for i, (ic, t, d, _) in enumerate(PROCESS))
     return f'''<ol class="proc" style="list-style:none;padding:0"><span class="line" aria-hidden="true"></span>{steps}</ol>
 <div class="housebar" data-house>{HOUSE_STAGES}<p class="muted" style="font-size:.82rem;margin-top:8px">Illustration: the house takes shape as each stage completes.</p></div>'''
 
@@ -318,10 +410,14 @@ def b2r_grid():
 
 # ======================= PAGES =======================
 def home(R):
-    s0 = SERVICES
-    return f'''
+    H = TX["home"]
+    quote = "#quote" if "quote" in ORDER else R + "free-estimate.html"
+    parts = {}
+    view = f'<a class="btn btn-gold" href="{R}projects/{PROJECTS[0]["slug"]}.html">View the project {ar()}</a>' if PROJECTS else ""
+    title = "".join(f'<span class="ln"><span>{rich(t)}</span></span>' for t in rows(H["hero_title"]))
+    top = f'''
 <section class="hero" aria-label="Introduction">
- <div class="media" data-parallax>{pic("front_wide", R, loading="eager", alt=IMG["front_wide"][1], prio=True, size="full", phone="finished")}</div>
+ <div class="media" data-parallax>{pic(H["hero_photo"], R, loading="eager", prio=True, size="full", phone=H["hero_photo_phone"])}</div>
  <svg class="bp" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
   <path d="M0 760H1440" style="--len:1500"/><path d="M820 760V520l140-110 140 110v240" style="--len:900"/><path d="M1100 760V430l120-95 120 95v330" style="--len:900"/>
   <path d="M760 760V600h60" style="--len:300"/><rect x="1150" y="470" width="50" height="60" style="--len:240"/><rect x="1250" y="470" width="50" height="60" style="--len:240"/>
@@ -329,25 +425,22 @@ def home(R):
  </svg>
  <div class="inner"><div class="wrap">
   <div>
-   <p class="kicker fade-in">New Jersey General Contractor</p>
-   <h1><span class="ln"><span>Building Quality</span></span><span class="ln"><span>Homes for a</span></span><span class="ln"><span><em>Brighter Tomorrow</em></span></span></h1>
-   <p class="lead fade-in d2">From new house construction to extensions, concrete driveways and sidewalks, Hayat Builder LLC delivers quality craftsmanship, reliable service, and attention to detail.</p>
-   <div class="row fade-in d3" style="margin-top:30px"><a class="btn btn-gold" href="#quote">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}projects.html">Explore Our Projects</a></div>
+   <p class="kicker fade-in">{E(H["hero_kicker"])}</p>
+   <h1>{title}</h1>
+   <p class="lead fade-in d2">{rich(H["hero_text"])}</p>
+   <div class="row fade-in d3" style="margin-top:30px"><a class="btn btn-gold" href="{quote}">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}projects.html">Explore Our Projects</a></div>
    <p class="trust fade-in d4"><span>{icon("shield","")}Licensed &amp; Insured</span><span>{icon("badge","")}{SITE["license"]}</span><span>{icon("pin","")}Serving New Jersey</span></p>
   </div>
   <img class="seal" src="{R}assets/img/logo-300.webp" alt="" width="150" height="150">
  </div></div>
  <div class="scroll-cue" aria-hidden="true"></div>
 </section>
-
-<div class="strip"><div class="wrap">
- <div class="it rv">{icon("shield")}<div><b>Quality Craftsmanship</b><small>Built with care</small></div></div>
- <div class="it rv">{icon("clock")}<div><b>On-Time &amp; On-Budget Focus</b><small>Careful planning</small></div></div>
- <div class="it rv">{icon("build")}<div><b>Residential &amp; Commercial</b><small>Homes and businesses</small></div></div>
- <div class="it rv">{icon("receipt")}<div><b>Free Estimates</b><small>No-obligation</small></div></div>
+'''
+    parts["strip"] = f'''<div class="strip"><div class="wrap">
+ {"".join(f'<div class="it rv">{icon(ic)}<div><b>{E(x["title"])}</b><small>{E(x["text"])}</small></div></div>' for ic, x in zip(("shield", "clock", "build", "receipt"), H["strip"]))}
 </div></div>
-
-<section class="dark blueprint story"><div class="wrap split">
+'''
+    parts["about"] = f'''<section class="dark blueprint story"><div class="wrap split">
  <figure class="cmpf rv">
   <div class="cmp" data-cmp style="--x:50%">
    {pic("pair_a", R)}{pic("pair_b", R).replace("<picture>", '<picture class="after">')}
@@ -359,28 +452,26 @@ def home(R):
  </figure>
  <div class="rv">
   <p class="kicker">About Hayat Builder LLC</p>
-  <h2>Trusted. Experienced. <em>Local.</em></h2>
-  <p class="lead">A New Jersey general contractor that stays with your project from the first conversation to the finished home.</p>
+  <h2>{rich(H["about_title"])}</h2>
+  <p class="lead">{rich(H["about_text"])}</p>
   <div class="pledges">
-   <details name="pledge" open><summary>{icon("shield", "ic")}<span>Trusted</span></summary><p>Licensed and insured, {SITE["license_full"]}. Your estimate is free, with no obligation.</p></details>
-   <details name="pledge"><summary>{icon("build", "ic")}<span>Experienced</span></summary><p>New houses, extensions, concrete work and renovations, for homes and for businesses.</p></details>
-   <details name="pledge"><summary>{icon("pin", "ic")}<span>Local</span></summary><p>We work across New Jersey, with clear communication and attention to detail at every stage.</p></details>
+   {"".join(f'<details name="pledge"{" open" if i == 0 else ""}><summary>{icon(ic, "ic")}<span>{E(x["title"])}</span></summary><p>{E(x["text"])}</p></details>' for i, (ic, x) in enumerate(zip(("shield", "build", "pin"), H["pledges"])))}
   </div>
-  <div class="row"><a class="btn btn-gold" href="#quote">Start your project {ar()}</a><a class="link" href="{R}about.html">More about us {ar()}</a></div>
+  <div class="row"><a class="btn btn-gold" href="{quote}">Start your project {ar()}</a><a class="link" href="{R}about.html">More about us {ar()}</a></div>
  </div>
 </div></section>
-
-<section class="ivory grain"><div class="wrap">
- <div class="head rv"><p class="kicker">Our services</p><h2>Comprehensive Construction Services</h2><p class="lead">A full range of residential and commercial construction services, built on quality and a commitment to excellence.</p></div>
+'''
+    parts["services"] = f'''<section class="ivory grain"><div class="wrap">
+ <div class="head rv"><p class="kicker">Our services</p><h2>{rich(H["services_title"])}</h2><p class="lead">{rich(H["services_text"])}</p></div>
  {svc_cards(R, swipe=True)}
 </div></section>
-
-<section class="b2r" id="blueprint" aria-labelledby="b2r-h">
+'''
+    parts["blueprint"] = f'''<section class="b2r" id="blueprint" aria-labelledby="b2r-h">
  <div class="pin">
   <div>
    <p class="kicker">Signature experience</p>
-   <h2 id="b2r-h">From Blueprint <em>to Reality</em></h2>
-   <p class="lead">Scroll to watch a home take shape, from the first drawn line to a finished Hayat Builder project.</p>
+   <h2 id="b2r-h">{rich(H["blueprint_title"])}</h2>
+   <p class="lead">{rich(H["blueprint_text"])}</p>
    <ol id="b2r-steps">
     <li data-i="0" data-n="01"><span><b>Blueprint lines</b><small>The plan is drawn.</small></span></li>
     <li data-i="1" data-n="02"><span><b>Foundation</b><small>A solid base is laid.</small></span></li>
@@ -400,22 +491,22 @@ def home(R):
   </div>
  </div>
 </section>
-
-<section class="on-light"><div class="wrap">
- <div class="head rv"><p class="kicker">Why choose us</p><h2>Why Homeowners Choose Hayat Builder</h2></div>
+'''
+    parts["why"] = f'''<section class="on-light"><div class="wrap">
+ <div class="head rv"><p class="kicker">Why choose us</p><h2>{rich(H["why_title"])}</h2></div>
  {why_grid()}
 </div></section>
-
-<section class="dark blueprint" id="projects"><div class="wrap">
+'''
+    parts["projects"] = f'''<section class="dark blueprint" id="projects"><div class="wrap">
  <div class="split">
-  <div class="rv"><p class="kicker">Our projects</p><h2>Craftsmanship in <em>Every Detail</em></h2><p class="lead">A completed new home by Hayat Builder: white stucco, a stone base, black-framed windows and a concrete driveway and walkway.</p>
-   <div class="row" style="margin-top:26px"><a class="btn btn-gold" href="{R}projects/new-jersey-new-home.html">View the project {ar()}</a><a class="btn btn-line" href="{R}projects.html">All projects</a></div></div>
-  <figure class="frame wide clip">{pic("three_q", R)}<figcaption>New two-story home, New Jersey.</figcaption></figure>
+  <div class="rv"><p class="kicker">Our projects</p><h2>{rich(H["projects_title"])}</h2><p class="lead">{rich(H["projects_text"])}</p>
+   <div class="row" style="margin-top:26px">{view}<a class="btn btn-line" href="{R}projects.html">All projects</a></div></div>
+  <figure class="frame wide clip">{pic(H["projects_photo"], R)}<figcaption>{rich(H["projects_caption"])}</figcaption></figure>
  </div>
 </div></section>
-
-<section class="dark" style="background:var(--forest-2)" id="explorer"><div class="wrap">
- <div class="head rv"><p class="kicker">Interactive</p><h2>Explore a House in 3D</h2><p class="lead">Rotate a conceptual house model and tap the markers to see which part of a home each of our services covers.</p></div>
+'''
+    parts["explorer"] = f'''<section class="dark" style="background:var(--forest-2)" id="explorer"><div class="wrap">
+ <div class="head rv"><p class="kicker">Interactive</p><h2>{rich(H["explorer_title"])}</h2><p class="lead">{rich(H["explorer_text"])}</p></div>
  <div class="x3d rv" data-x3d>
   <div class="vp" id="x3d-vp" data-src="{R}assets/js/house3d.js">
    <div class="poster"><div>{HOUSE_STAGES.replace('class="p', 'class="p on')}<p style="margin:18px 0">The 3D model loads only when you ask for it.</p><button class="btn btn-gold" type="button" id="x3d-load">Load 3D explorer {ar()}</button></div></div>
@@ -427,22 +518,22 @@ def home(R):
   </div>
  </div>
 </div></section>
-
-<section class="dark"><div class="wrap">
- <div class="split onsite"><div class="rv"><p class="kicker">Our construction process</p><h2>From Vision to <em>Reality</em></h2><p class="lead">A clear, straightforward process designed to help you move forward with confidence.</p></div>
-  <figure class="frame wide clip">{pic("building", R)}<figcaption>On site: a Hayat Builder home under construction.</figcaption></figure></div>
+'''
+    parts["process"] = f'''<section class="dark"><div class="wrap">
+ <div class="split onsite"><div class="rv"><p class="kicker">Our construction process</p><h2>{rich(H["process_title"])}</h2><p class="lead">{rich(H["process_text"])}</p></div>
+  <figure class="frame wide clip">{pic(H["process_photo"], R)}<figcaption>{rich(H["process_caption"])}</figcaption></figure></div>
  {process_block(R).split('<div class="housebar"')[0]}
 </div></section>
-
-<section class="ivory grain quote" id="quote"><div class="wrap split">
- <div class="rv"><p class="kicker">Free estimate</p><h2>Tell us what you want to <em>build</em></h2>
-  <p class="lead">Fill in the form and it opens WhatsApp with your details already written. Press send there and it lands straight in our chat.</p>
+'''
+    parts["quote"] = f'''<section class="ivory grain quote" id="quote"><div class="wrap split">
+ <div class="rv"><p class="kicker">Free estimate</p><h2>{rich(H["quote_title"])}</h2>
+  <p class="lead">{rich(H["quote_text"])}</p>
   <ul class="ways"><li><a href="tel:{SITE["tel"]}" data-track="phone_click">{icon("phone", "ic")}<span><small>Call us</small><b>{SITE["phone"]}</b></span></a></li><li><a href="mailto:{SITE["email"]}" data-track="email_click">{icon("mail", "ic")}<span><small>Email</small><b>{SITE["email"]}</b></span></a></li><li><a href="{R}service-areas.html">{icon("pin", "ic")}<span><small>Service area</small><b>Across New Jersey</b></span></a></li></ul>
   <p class="muted">Have plans or photos? Use the <a href="{R}free-estimate.html">step-by-step estimate builder</a> or <a href="{R}book-consultation.html">book a consultation</a>.</p></div>
  <form class="form qcard rv" data-quick data-kind="Free estimate request" novalidate>
   <div class="f"><label for="h-name">Full name *</label><input id="h-name" name="name" autocomplete="name" required></div>
   <div class="f"><label for="h-phone">Phone *</label><input id="h-phone" name="phone" type="tel" autocomplete="tel" required></div>
-  <div class="f"><label for="h-service">Service *</label><select id="h-service" name="service" required><option value="">Choose a service</option>{"".join(f'<option>{E(s["name"])}</option>' for s in SERVICES)}<option>Other / not sure</option></select></div>
+  <div class="f"><label for="h-service">Service *</label><select id="h-service" name="service" required><option value="">Choose a service</option>{"".join(f'<option>{E(s["name"])}</option>' for s in SHOWN)}<option>Other / not sure</option></select></div>
   <div class="f"><label for="h-loc">Town in New Jersey</label><input id="h-loc" name="location" autocomplete="address-level2"></div>
   <div class="f full"><label for="h-msg">About your project</label><textarea id="h-msg" name="message" rows="3"></textarea></div>
   <input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">
@@ -451,6 +542,12 @@ def home(R):
  </form>
 </div></section>
 '''
+    parts["reviews"] = f'''<section class="ivory grain" id="reviews"><div class="wrap">
+ <div class="head rv"><p class="kicker">Customer reviews</p><h2>{rich(H["reviews_title"])}</h2></div>
+ <div class="posts">{review_cards()}</div>
+</div></section>
+''' if REVIEWS else ""
+    return top + "".join("\n" + parts[k] for k in ORDER if parts[k])
 
 # Simplified outline of New Jersey (stylised, not survey-accurate)
 NJ_SVG = '''<svg viewBox="0 0 220 401" role="img" aria-label="Map of New Jersey, the state Hayat Builder LLC serves">
@@ -460,19 +557,20 @@ NJ_SVG = '''<svg viewBox="0 0 220 401" role="img" aria-label="Map of New Jersey,
 </svg>'''
 
 def about(R):
+    A = TX["about"]
     # The mission wording was drafted from the company headline and is not yet confirmed by Hayat Builder.
-    return phero(R, "About us", "Trusted. Experienced. <em>Local.</em>", "Hayat Builder LLC is a New Jersey general contractor specializing in home construction, extensions, concrete work and renovations.", [("Home", "index.html"), ("About Us", "about.html")], "elevation") + f'''
+    return phero(R, "About us", rich(A["title"]), rich(A["text"]), [("Home", "index.html"), ("About Us", "about.html")], A["photo"]) + f'''
 <section class="on-light"><div class="wrap split">
- <div class="rv"><p class="kicker">Who we are</p><h2>A general contractor built on <em>care</em></h2>
-  <p class="lead">Hayat Builder LLC provides general contractor services across New Jersey, specializing in new house construction, extensions, concrete work, and renovation projects.</p>
-  <p>Our approach focuses on quality craftsmanship, clear communication, and attention to detail from the first conversation through project completion. We work with homeowners and businesses on residential and commercial projects, and every project starts with a free, no-obligation estimate.</p></div>
- <figure class="frame clip">{pic("garage_drive_p", R)}<figcaption>Concrete driveway and garage, completed Hayat Builder home.</figcaption></figure>
+ <div class="rv"><p class="kicker">Who we are</p><h2>{rich(A["who_title"])}</h2>
+  <p class="lead">{rich(A["who_text"])}</p>
+  {"".join(f"<p>{rich(t)}</p>" for t in paragraphs(A["who_more"]))}</div>
+ <figure class="frame clip">{pic(A["who_photo"], R)}<figcaption>{E(A["who_caption"])}</figcaption></figure>
 </div></section>
 <section class="ivory grain"><div class="wrap">
  <div class="split rev">
-  <div class="rv"><p class="kicker">Our mission</p><h2>Building quality homes for a <em>brighter tomorrow</em></h2><p class="lead">Our mission is to turn our clients' plans into well-built homes and spaces, delivered with honest communication and careful workmanship.</p></div>
+  <div class="rv"><p class="kicker">Our mission</p><h2>{rich(A["mission_title"])}</h2><p class="lead">{rich(A["mission_text"])}</p></div>
   <div class="rv"><h3>Our values</h3>
-   <ul class="ticks"><li><span><b>Quality craftsmanship.</b> Thoughtful workmanship on every part of the job.</span></li><li><span><b>Clear communication.</b> Straightforward discussions and regular updates.</span></li><li><span><b>Attention to detail.</b> From foundations to finishes.</span></li><li><span><b>Respect for your budget and schedule.</b> Careful planning before work begins.</span></li></ul></div>
+   <ul class="ticks">{"".join(f'<li><span><b>{E(v["title"])}</b> {E(v["text"])}</span></li>' for v in A["values"])}</ul></div>
  </div>
 </div></section>
 <section class="on-light"><div class="wrap">
@@ -481,49 +579,48 @@ def about(R):
 </div></section>
 <section class="dark blueprint"><div class="wrap split">
  <div class="rv"><p class="kicker">Licensing</p><h2>Licensed &amp; insured</h2><p class="lead">Hayat Builder LLC is licensed and insured, and displays {SITE["license_full"]}.</p><p>We serve residential and commercial clients throughout New Jersey.</p><div class="row"><a class="btn btn-gold" href="{R}contact.html">Contact us {ar()}</a></div></div>
- <figure class="frame wide clip">{pic("building", R)}<figcaption>Our builders at work on a Hayat Builder home.</figcaption></figure>
+ <figure class="frame wide clip">{pic(A["site_photo"], R)}<figcaption>{E(A["site_caption"])}</figcaption></figure>
 </div></section>
 {cta_band(R)}'''
 
 def services_index(R):
-    return phero(R, "Services", "Comprehensive Construction <em>Services</em>", "Residential and commercial construction across New Jersey, from new homes and extensions to concrete driveways, sidewalks and renovations.", [("Home", "index.html"), ("Services", "services.html")], phone="finished") + f'''
+    return phero(R, "Services", rich(TX["pages"]["services_title"]), rich(TX["pages"]["services_text"]), [("Home", "index.html"), ("Services", "services.html")], phone="finished") + f'''
 <section class="ivory grain"><div class="wrap">{svc_cards(R)}</div></section>
 <section class="on-light"><div class="wrap"><div class="head rv"><p class="kicker">How we work</p><h2>From Vision to <em>Reality</em></h2></div>{process_block(R, True)}</div></section>
 {cta_band(R)}'''
 
 def service_page(s):
     def body(R):
-        others = [o for o in SERVICES if o is not s]
+        others = [o for o in SHOWN if o is not s]
         rel = "".join(f'<a class="pcard rv" href="{R}services/{o["slug"]}.html"><div class="im">{pic(o["img"], R, alt="", size="card")}</div><div class="bd"><h3>{E(o["name"])}</h3><p class="muted">{E(o["short"])}</p></div></a>' for o in others[:3])
-        p = PROJECTS[0]
-        has_proj = s["cat"] in p["tags"]
+        p = next((p for p in PROJECTS if s["cat"] in p["tags"]), None)
         # shown only for services with a completed project to show
-        proj = (f'<section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Related completed work</p><h2>Our projects</h2></div><div class="pcards"><a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(s["img2"], R, alt=IMG[s["img2"]][1])}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(p["category"])}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p></div></a></div></div></section>'
-                if has_proj else "")
+        proj = (f'<section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Related completed work</p><h2>Our projects</h2></div><div class="pcards"><a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(s["img2"], R)}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(p["category"])}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p></div></a></div></div></section>'
+                if p else "")
         ben = "".join(f'<li>{E(b)}</li>' for b in s["benefits"])
         paras = "".join(f'<p>{E(t)}</p>' for t in s["body"])
         return phero(R, "Our services", E(s["h1"]), E(s["intro"]), [("Home", "index.html"), ("Services", "services.html"), (s["name"], f'services/{s["slug"]}.html')], s["img"]) + f'''
 <section class="on-light"><div class="wrap split">
  <div class="rv"><p class="kicker">{E(s["name"])}</p><h2>{E(s["short"])}</h2>{paras}<ul class="ticks">{ben}</ul>
   <div class="row"><a class="btn btn-dark" href="{R}free-estimate.html?service={s["slug"]}">Get a Free Estimate {ar()}</a><a class="link" href="{R}book-consultation.html">Book a consultation {ar()}</a></div></div>
- <figure class="frame clip{" wide" if "fig" in s else ""}">{pic(s.get("fig", s["img2"]), R)}<figcaption>{E(s.get("figcap", "From a completed Hayat Builder project."))}</figcaption></figure>
+ <figure class="frame clip{" wide" if s["wide"] else ""}">{pic(s["fig"], R)}<figcaption>{E(s["figcap"])}</figcaption></figure>
 </div></section>
 {proj}
-<section class="on-light"><div class="wrap split" style="align-items:start">
+{f'''<section class="on-light"><div class="wrap split" style="align-items:start">
  <div class="rv"><p class="kicker">FAQ</p><h2>Frequently asked questions</h2><p class="muted">Service area: New Jersey. <a href="{R}service-areas.html">Check your location</a>.</p></div>
  <div class="rv">{faq_block(s["faqs"])}</div>
-</div></section>
+</div></section>''' if s["faqs"] else ""}
 <section class="sage"><div class="wrap"><div class="head rv"><p class="kicker">More services</p><h2>Explore other services</h2></div><div class="pcards swipe">{rel}</div></div></section>
 {cta_band(R, "Request a free estimate for " + E(s["name"].lower()), href="free-estimate.html?service=" + s["slug"])}'''
     page(f'services/{s["slug"]}.html', s["title"], s["desc"], body, "services",
-         schema=[faq_schema(s["faqs"]), crumbs_schema([("Home", ""), ("Services", "services"), (s["name"], "services/" + s["slug"])]),
+         noindex=not s["show"], schema=([faq_schema(s["faqs"])] if s["faqs"] else []) + [crumbs_schema([("Home", ""), ("Services", "services"), (s["name"], "services/" + s["slug"])]),
                  {"@context": "https://schema.org", "@type": "Service", "name": s["name"], "serviceType": s["name"], "description": s["short"], "provider": {"@id": SITE["base_url"] + "/#business"}, "areaServed": {"@type": "State", "name": "New Jersey"}}], prio=0.9)
 
-def gallery_html(R, keys, with_tools=True):
+def gallery_html(R, photos, with_tools=True):
     items = []
-    for k in keys:
-        tags = GALLERY_TAGS.get(k, [])
-        items.append(f'<button class="it" type="button" data-tags="{E("|".join(tags))}" data-full="{R}assets/img/{IMG[k][0]}.jpg" data-cap="{E(IMG[k][1])}">{pic(k, R, size="card")}<span class="cap" aria-hidden="true">{E(IMG[k][1])}</span></button>')
+    for g in photos:
+        k = g["photo"]
+        items.append(f'<button class="it" type="button" data-tags="{E("|".join(g["tags"]))}" data-full="{photo_dir(k, R)}{photo(k)[0]}.jpg" data-cap="{E(g["caption"])}">{pic(k, R, alt=g["caption"], size="card")}<span class="cap" aria-hidden="true">{E(g["caption"])}</span></button>')
     tools = ''
     if with_tools:
         chips = '<button class="chip" type="button" aria-pressed="true" data-f="all">All</button>' + "".join(f'<button class="chip" type="button" aria-pressed="false" data-f="{E(c)}">{E(c)}</button>' for c in CATEGORIES)
@@ -532,32 +629,49 @@ def gallery_html(R, keys, with_tools=True):
 <div class="empty" data-gempty hidden><h3>No photos in this category yet</h3><p>Hayat Builder will add verified photos for this category. Only real company projects are shown on this site.</p></div>
 <p class="sr" aria-live="polite" data-gcount></p>'''
 
-def projects_index(R):
-    p = PROJECTS[0]
-    compare = '''<section class="dark"><div class="wrap split">
+def compare_block(R):
+    if not COMPARE: return ""
+    pairs = "".join(f'''<figure class="cmpf" style="margin:0 0 24px"><div class="cmp" style="--x:50%">{pic(b["before"], R, alt="Before: " + b["title"])}{pic(b["after"], R, alt="After: " + b["title"]).replace("<picture>", '<picture class="after">')}
+   <span class="lbl b">Before</span><span class="lbl a">After</span><span class="handle" aria-hidden="true"></span>
+   <input type="range" min="0" max="100" value="50" aria-label="Compare before and after for {E(b["title"])}"></div>
+   <figcaption>{E(b["title"])} <button class="link" type="button" data-fs style="background:none;border:0;border-bottom:1px solid var(--gold);cursor:pointer;color:inherit">Full screen</button></figcaption></figure>''' for b in COMPARE)
+    return f'''<section class="dark"><div class="wrap split">
  <div class="rv"><p class="kicker">Transformation studio</p><h2>Before &amp; After</h2><p class="lead">Drag to compare the same property before and after our work.</p></div>
- <div class="rv" data-compare-slot></div>
+ <div class="rv" data-compare-slot>{pairs}</div>
 </div></section>
-''' if HAS_COMPARE else ""
-    return phero(R, "Our projects", "Craftsmanship in <em>Every Detail</em>", "Real projects completed by Hayat Builder LLC. We only show work the company has supplied and verified.", [("Home", "index.html"), ("Projects", "projects.html")], "three_q") + f'''
+'''
+
+def review_cards():
+    out = []
+    for t in REVIEWS:
+        stars = f'<span class="meta" role="img" aria-label="{t["rating"]} out of 5">{"★" * int(t["rating"])}</span>' if t["rating"] else ""
+        out.append(f'<blockquote class="post" style="margin:0">{stars}<p style="font:500 1.35rem/1.4 var(--serif);color:var(--ink)">“{E(t["text"])}”</p><footer><b>{E(t["name"])}</b>{", " + E(t["location"]) if t["location"] else ""}{"<br><small class=muted>" + E(t["project"]) + "</small>" if t["project"] else ""}</footer></blockquote>')
+    return "".join(out)
+
+def projects_index(R):
+    cards = "".join(f'<a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(p["cover"], R)}</div><div class="bd"><p class="meta">{E(" · ".join([p["location"], *p["tags"]]))}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p><span class="link">View project {ar()}</span></div></a>' for p in PROJECTS)
+    done = f'''
 <section class="on-light"><div class="wrap">
  <div class="head rv"><p class="kicker">Projects</p><h2>Completed projects</h2></div>
- <div class="pcards"><a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(p["cover"], R)}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(" · ".join(p["tags"]))}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p><span class="link">View project {ar()}</span></div></a></div>
-</div></section>
+ <div class="pcards">{cards}</div>
+</div></section>''' if PROJECTS else ""
+    return phero(R, "Our projects", rich(TX["pages"]["projects_title"]), rich(TX["pages"]["projects_text"]), [("Home", "index.html"), ("Projects", "projects.html")], "three_q") + done + f'''
 <section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Gallery</p><h2>Project gallery</h2><p class="lead">Filter by category, search, or open any photo full screen. Swipe or use arrow keys in the viewer.</p></div>
-{gallery_html(R, list(GALLERY_TAGS))}</div></section>
-{compare}{cta_band(R, "Have a similar project in mind?", btn="Request a Similar Project")}'''
+{gallery_html(R, GALLERY)}</div></section>
+{compare_block(R)}{cta_band(R, "Have a similar project in mind?", btn="Request a Similar Project")}'''
 
 def project_page(p):
     def body(R):
         scope = "".join(f'<li>{E(x)}</li>' for x in p["scope"])
-        desc = "".join(f'<p>{E(t)}</p>' for t in p["description"])
-        return phero(R, " · ".join(p["tags"]), E(p["title"]), E(p["summary"]), [("Home", "index.html"), ("Projects", "projects.html"), (p["title"], f'projects/{p["slug"]}.html')], p["cover"]) + f'''
+        desc = "".join(f'<p>{E(t)}</p>' for t in p["description"] or [p["summary"]])
+        caps = {g["photo"]: g["caption"] for g in GALLERY}
+        shots = [{"photo": k, "caption": caps.get(k) or photo(k)[1] or p["title"], "tags": []} for k in p["gallery"] or [p["cover"]]]
+        return phero(R, " · ".join(p["tags"]) or "Project", E(p["title"]), E(p["summary"]), [("Home", "index.html"), ("Projects", "projects.html"), (p["title"], f'projects/{p["slug"]}.html')], p["cover"]) + f'''
 <section class="on-light"><div class="wrap split" style="align-items:start">
  <div class="rv"><p class="kicker">About this project</p><h2>Project overview</h2>{desc}</div>
- <div class="rv"><dl class="review"><dt>Location</dt><dd>{E(p["location"])}</dd><dt>Category</dt><dd>{E(p["category"])}</dd><dt>Scope of work</dt><dd><ul class="ticks" style="margin:0">{scope}</ul></dd></dl></div>
+ <div class="rv"><dl class="review"><dt>Location</dt><dd>{E(p["location"])}</dd><dt>Category</dt><dd>{E(p["category"])}</dd>{f'<dt>Scope of work</dt><dd><ul class="ticks" style="margin:0">{scope}</ul></dd>' if scope else ""}</dl></div>
 </div></section>
-<section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Completed project gallery</p><h2>Photographs</h2></div>{gallery_html(R, p["gallery"], False)}</div></section>
+<section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Completed project gallery</p><h2>Photographs</h2></div>{gallery_html(R, shots, False)}</div></section>
 {cta_band(R, "Request a Similar Project", "Planning a new home, driveway or walkway? Tell us about it.", "Request a Similar Project", "free-estimate.html?service=new-house-construction")}'''
     page(f'projects/{p["slug"]}.html', f'{p["title"]}, {p["location"]} | Hayat Builder LLC Projects', p["summary"], body, "projects.html",
          schema=[crumbs_schema([("Home", ""), ("Projects", "projects"), (p["title"], "projects/" + p["slug"])])], prio=0.7)
@@ -565,25 +679,25 @@ def project_page(p):
 def process(R):
     steps = "".join(f'''<div class="split{' rev' if i%2 else ''}" style="margin-bottom:clamp(48px,7vw,96px)">
 <div class="rv"><p class="kicker">Stage {i+1}</p>{icon(ic)}<h2 style="margin-top:14px">{E(t)}</h2><p class="lead">{E(d)}</p></div>
-<figure class="frame wide clip">{pic(k, R, alt=IMG[k][1])}</figure></div>''' for i, ((ic, t, d), k) in enumerate(zip(PROCESS, ["entry", "elevation", "building", "finished"])))
-    return phero(R, "Our construction process", "From Vision to <em>Reality</em>", "A clear, straightforward four-stage process designed to help you move forward with confidence.", [("Home", "index.html"), ("Our Process", "process.html")], phone="building") + f'''
+<figure class="frame wide clip">{pic(k, R)}</figure></div>''' for i, (ic, t, d, k) in enumerate(PROCESS))
+    return phero(R, "Our construction process", rich(TX["pages"]["process_title"]), rich(TX["pages"]["process_text"]), [("Home", "index.html"), ("Our Process", "process.html")], phone="building") + f'''
 <section class="dark proc-sum"><div class="wrap">{process_block(R)}</div></section>
 <section class="on-light stages"><div class="wrap">{steps}</div></section>
 {cta_band(R, "Start with a free consultation", btn="Book a Consultation", href="book-consultation.html")}'''
 
 def testimonials(R):
-    if not HAS_REVIEWS:  # nothing links here until config.js has reviews
+    if not REVIEWS:  # nothing links here until there are reviews
         return phero(R, "Client feedback", "Worked <em>with us?</em>", "We would love to hear about your experience with Hayat Builder.", [("Home", "index.html"), ("Client feedback", "testimonials.html")]) + f'''
 <section class="on-light"><div class="wrap prose"><h2>Share your feedback</h2><p>Tell us how your project went. We only publish genuine reviews, and only with the customer's permission.</p><a class="btn btn-dark" href="mailto:{SITE["email"]}?subject=My%20Hayat%20Builder%20review">Email your feedback</a></div></section>
 {cta_band(R)}'''
     return phero(R, "Testimonials", "What our clients <em>say</em>", "Genuine reviews from Hayat Builder customers, published with their permission.", [("Home", "index.html"), ("Testimonials", "testimonials.html")]) + f'''
 <section class="on-light"><div class="wrap">
- <div data-testimonials></div>
+ <div class="posts">{review_cards()}</div>
 </div></section>
 {cta_band(R)}'''
 
 def areas(R):
-    return phero(R, "Service areas", "Serving <em>New Jersey</em>", "Hayat Builder LLC provides residential and commercial construction services in New Jersey.", [("Home", "index.html"), ("Service Areas", "service-areas.html")], phone="three_q") + f'''
+    return phero(R, "Service areas", rich(TX["pages"]["areas_title"]), rich(TX["pages"]["areas_text"]), [("Home", "index.html"), ("Service Areas", "service-areas.html")], phone="three_q") + f'''
 <section class="sage"><div class="wrap njmap">
  <div class="rv"><p class="kicker">Check your location</p><h2>Do you serve my area?</h2>
   <p class="lead">Enter your town or ZIP code. We check it against every New Jersey municipality and ZIP code; the team confirms availability for your exact location when you request an estimate.</p>
@@ -598,28 +712,43 @@ def areas(R):
 
 def blog(R):
     cards = "".join(f'<a class="post rv" href="{R}blog/{p["slug"]}.html"><span class="meta">{E(p["cat"])}</span><h3>{E(p["title"])}</h3><p>{E(p["desc"])}</p><span class="link">Read article {ar()}</span></a>' for p in POSTS)
-    return phero(R, "Blog & insights", "Insights for <em>homeowners</em>", "Practical guidance on planning construction projects in New Jersey.", [("Home", "index.html"), ("Blog & Insights", "blog.html")], phone="drive_garage") + f'<section class="on-light"><div class="wrap"><div class="posts">{cards}</div></div></section>{cta_band(R)}'
+    return phero(R, "Blog & insights", rich(TX["pages"]["blog_title"]), rich(TX["pages"]["blog_text"]), [("Home", "index.html"), ("Blog & Insights", "blog.html")], phone="drive_garage") + f'<section class="on-light"><div class="wrap"><div class="posts">{cards}</div></div></section>{cta_band(R)}'
+
+def article(text):
+    """Blog text as typed: ## starts a heading, - starts a list item, an empty line starts a new paragraph."""
+    out, para, points = [], [], []
+    def flush():
+        if para: out.append("<p>" + " ".join(map(E, para)) + "</p>"); para.clear()
+        if points: out.append("<ul>" + "".join(f"<li>{E(x)}</li>" for x in points) + "</ul>"); points.clear()
+    for line in text.split("\n"):
+        t = line.strip()
+        if t.startswith("## "): flush(); out.append(f"<h2>{E(t[3:])}</h2>")
+        elif t.startswith("- "):
+            if para: flush()
+            points.append(t[2:])
+        elif not t: flush()
+        else:
+            if points: flush()
+            para.append(t)
+    flush()
+    return "".join(out)
 
 def post_page(p):
     def body(R):
-        parts = []
-        for kind, v in p["body"]:
-            if kind == "ul": parts.append("<ul>" + "".join(f"<li>{E(x)}</li>" for x in v) + "</ul>")
-            else: parts.append(f"<{kind}>{E(v)}</{kind}>")
-        d = datetime.date.fromisoformat(p["date"]).strftime("%B %d, %Y").replace(" 0", " ")
+        d = datetime.date.fromisoformat(p["date"] or "2026-12-21").strftime("%B %d, %Y").replace(" 0", " ")
         return phero(R, p["cat"], E(p["title"]), E(p["desc"]), [("Home", "index.html"), ("Blog", "blog.html"), (p["title"], f'blog/{p["slug"]}.html')]) + f'''
-<section class="on-light"><article class="wrap prose"><p class="muted">Hayat Builder LLC · <time datetime="{p["date"]}">{d}</time> · General guidance, not professional engineering advice.</p>{"".join(parts)}
+<section class="on-light"><article class="wrap prose"><p class="muted">Hayat Builder LLC · <time datetime="{p["date"]}">{d}</time> · General guidance, not professional engineering advice.</p>{article(p["body"])}
 <div class="row" style="margin-top:32px"><a class="btn btn-dark" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="link" href="{R}blog.html">All articles {ar()}</a></div></article></section>'''
     page(f'blog/{p["slug"]}.html', f'{p["title"]} | Hayat Builder LLC', p["desc"], body, "blog.html",
          schema=[{"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "datePublished": p["date"], "author": {"@type": "Organization", "name": SITE["name"]}, "publisher": {"@id": SITE["base_url"] + "/#business"}}], prio=0.5)
 
 def contact(R):
-    return phero(R, "Contact us", "Let's Build Something <em>Great Together</em>", "Tell us about your project and we will get back to you.", [("Home", "index.html"), ("Contact", "contact.html")], phone="entry") + f'''
+    return phero(R, "Contact us", rich(TX["pages"]["contact_title"]), rich(TX["pages"]["contact_text"]), [("Home", "index.html"), ("Contact", "contact.html")], phone="entry") + f'''
 <section class="on-light"><div class="wrap">
  <div class="cards3">
   <a class="ccard rv" href="tel:{SITE["tel"]}" data-track="phone_click">{icon("phone")}<small>Call</small><b>{SITE["phone"]}</b></a>
   <a class="ccard rv" href="mailto:{SITE["email"]}" data-track="email_click">{icon("mail")}<small>Email</small><b>{SITE["email"]}</b></a>
-  <div class="ccard rv">{icon("pin")}<small>Service area</small><b>{SITE["area"]}</b><small>{SITE["license_full"]}</small></div>
+  <div class="ccard rv">{icon("pin")}<small>Service area</small><b>{E(SITE["area"])}</b><small>{SITE["license_full"]}</small></div>
  </div>
 </div></section>
 <section class="ivory grain"><div class="wrap split" style="align-items:start">
@@ -628,7 +757,7 @@ def contact(R):
   <div class="f"><label for="q-name">Full name *</label><input id="q-name" name="name" autocomplete="name" required></div>
   <div class="f"><label for="q-phone">Phone *</label><input id="q-phone" name="phone" type="tel" autocomplete="tel" required></div>
   <div class="f"><label for="q-email">Email</label><input id="q-email" name="email" type="email" autocomplete="email"></div>
-  <div class="f"><label for="q-service">Service</label><select id="q-service" name="service"><option value="">Choose a service</option>{"".join(f'<option>{E(s["name"])}</option>' for s in SERVICES)}<option>Other</option></select></div>
+  <div class="f"><label for="q-service">Service</label><select id="q-service" name="service"><option value="">Choose a service</option>{"".join(f'<option>{E(s["name"])}</option>' for s in SHOWN)}<option>Other</option></select></div>
   <div class="f full"><label for="q-msg">Message *</label><textarea id="q-msg" name="message" required></textarea></div>
   <input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <label class="check full"><input id="q-consent" type="checkbox" name="consent" required><span>I agree that Hayat Builder LLC may use these details to respond to my enquiry, as described in the <a href="{R}privacy-policy.html">Privacy Policy</a>. *</span></label>
@@ -638,7 +767,7 @@ def contact(R):
 </div></section>'''
 
 def estimate(R):
-    svc_opts = "".join(f'<label class="opt"><input type="radio" name="service" value="{E(s["name"])}" data-slug="{s["slug"]}" required><span><b>{E(s["name"])}</b><small>{E(s["short"])}</small></span></label>' for s in SERVICES) + '<label class="opt"><input type="radio" name="service" value="Other / not sure"><span><b>Other / not sure</b><small>Describe it later in the form.</small></span></label>'
+    svc_opts = "".join(f'<label class="opt"><input type="radio" name="service" value="{E(s["name"])}" data-slug="{s["slug"]}" required><span><b>{E(s["name"])}</b><small>{E(s["short"])}</small></span></label>' for s in SHOWN) + '<label class="opt"><input type="radio" name="service" value="Other / not sure"><span><b>Other / not sure</b><small>Describe it later in the form.</small></span></label>'
     def opts(name, items):
         return "".join(f'<label class="opt"><input type="radio" name="{name}" value="{E(v)}" required><span><b>{E(v)}</b>{f"<small>{E(d)}</small>" if d else ""}</span></label>' for v, d in items)
     return phero(R, "Request a free estimate", "Smart <em>Estimate Builder</em>", "Answer a few questions so we can understand your project. Takes about three minutes. Prefer to talk? Call " + SITE["phone"] + ".", [("Home", "index.html"), ("Free Estimate", "free-estimate.html")], short=True) + f'''
@@ -765,11 +894,11 @@ def dash_client(R):
 def dash_admin(R):
     return f'''<div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
- <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Enquiries</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
+ <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="site">Edit website</button><button type="button" data-tab="leads">Enquiries</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
  <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
- <div class="demo" data-starting hidden role="status"><b>Change your password to see your enquiries.</b> You are using the starting password, which is easy to guess. Customer names and phone numbers stay locked until you change it. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
+ <div class="demo" data-starting hidden role="status"><b>Change your password to see your enquiries and edit the website.</b> You are using the starting password, which is easy to guess. Customer details and website editing stay locked until you change it. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
  <div class="demo" data-demo role="status">Loading your enquiries…</div>
  <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
  <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Enquiries</h2>
@@ -778,9 +907,7 @@ def dash_admin(R):
  <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Bookings</h2>
   <div class="panel" data-board="bookings"><div class="gal-tools"><label class="search"><span class="sr">Search bookings</span><input type="search" placeholder="Search name, phone, reference" data-q></label><div class="f" style="min-width:220px"><label class="sr" for="f-bookings">Status</label><select id="f-bookings" data-filter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
   <table class="tbl stack"><thead><tr><th>Name</th><th>Type</th><th>Requested time</th><th>Status</th><th><span class="sr">Open</span></th></tr></thead><tbody data-rows></tbody></table><p data-say class="muted" aria-live="polite"></p></div></section>
- <section data-panel="projects" style="padding:0" hidden><h2 style="font-size:2.4rem">Projects &amp; progress</h2><div class="panel"><h3>No projects yet</h3><p class="muted">This part has not been built yet.</p></div></section>
- <section data-panel="content" style="padding:0" hidden><h2 style="font-size:2.4rem">Gallery, testimonials &amp; blog</h2><div class="panel"><h3>Nothing added yet</h3><p class="muted">This part has not been built yet.</p></div></section>
- <section data-panel="users" style="padding:0" hidden><h2 style="font-size:2.4rem">Clients &amp; roles</h2><div class="panel"><h3>No clients yet</h3><p class="muted">This part has not been built yet.</p></div></section>
+ <section data-panel="site" style="padding:0" hidden data-editor><link rel="stylesheet" href="{R}assets/css/editor.css"><h2 style="font-size:2.4rem">Edit website</h2><p data-ed-load class="panel" role="status">Loading the editor…</p></section>
  <section data-panel="settings" style="padding:0" hidden><h2 style="font-size:2.4rem">Website settings</h2><div class="panel"><h3>Sign-in</h3><p class="muted">Change the password for this admin panel.</p><button class="btn btn-ghost" type="button" data-goto="password">Change password</button></div></section>
  <section data-panel="password" style="padding:0" hidden><h2 style="font-size:2.4rem">Change password</h2><div class="panel">
   <form class="form" method="post" action="/api/admin-password" style="grid-template-columns:1fr;max-width:440px">
@@ -821,31 +948,93 @@ def notfound(R):
     return f'''<section class="err404 blueprint"><div><p class="n" aria-hidden="true">404</p><h1 style="font-size:clamp(2rem,4vw,3rem)">This page isn't on the plans</h1><p class="lead" style="margin:0 auto 28px;color:rgba(246,242,233,.8)">The page you're looking for has moved or never existed.</p><div class="row" style="justify-content:center"><a class="btn btn-gold" href="{R}index.html">Back to home {ar()}</a><a class="btn btn-line" href="{R}services.html">Our services</a><a class="btn btn-line" href="{R}contact.html">Contact</a></div></div></section>'''
 
 # ======================= BUILD =======================
-SUPABASE_URL = "https://xiqdfcmnftkczchhbknw.supabase.co"
-
 def write_csp():
     """Put the Content-Security-Policy in vercel.json. Only this site's own files and the exact inline scripts
     in the built pages may run, so rebuild after changing any inline script."""
     hashes = set()
-    for f in glob.glob(os.path.join(ROOT, "**/*.html"), recursive=True):
-        for attrs, code in re.findall(r"<script([^>]*)>(.*?)</script>", open(f).read(), re.S):
+    for doc in FILES.values():
+        for attrs, code in re.findall(r"<script([^>]*)>(.*?)</script>", doc, re.S):
             if "src=" not in attrs and "ld+json" not in attrs:
                 hashes.add("'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'")
     csp = "; ".join([
         "default-src 'self'",
         "script-src 'self' " + " ".join(sorted(hashes)),
         "style-src 'self' 'unsafe-inline'",  # the pages use style attributes
-        "img-src 'self' data: blob:",
+        f"img-src 'self' data: blob: {SUPABASE_URL}/storage/v1/object/public/site-photos/",  # new photos, in the editor and its preview
         f"connect-src 'self' {SUPABASE_URL}",  # photos and plans go straight into private storage
         "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'",
         "upgrade-insecure-requests",
     ])
     path = os.path.join(ROOT, "vercel.json")
-    doc, n = re.subn(r'("key": "Content-Security-Policy", "value": )"[^"]*"', lambda m: m[1] + json.dumps(csp), open(path).read())
+    old = open(path).read()
+    doc, n = re.subn(r'("key": "Content-Security-Policy", "value": )"[^"]*"', lambda m: m[1] + json.dumps(csp), old)
     assert n == 1, "vercel.json needs exactly one Content-Security-Policy header"
-    open(path, "w").write(doc)
+    keep("vercel.json", doc)
 
-def build():
+def keep(path, text):
+    """Files Vercel reads before or beside this build. They must be committed, so a deployment with an old copy stops here."""
+    full = os.path.join(ROOT, path)
+    if os.path.exists(full) and open(full).read() == text: return
+    if os.environ.get("VERCEL"): sys.exit(f"{path} is out of date. Run python3 _build/build.py and commit the result.")
+    open(full, "w").write(text)
+
+def published():
+    """What the owner last published, from the database. Without the database key (on a computer) the starting content is used.
+    If the database cannot be reached the build stops, and the website that is already live stays as it is."""
+    key, url = os.environ.get("SITE_API_KEY"), os.environ.get("SUPABASE_URL")
+    if not key or not url: return None, {}
+    body = json.dumps({"action": "content_live", "environment": os.environ.get("VERCEL_ENV", "development")}).encode()
+    for wait in (3, 8, 20, 0):
+        try:
+            req = urllib.request.Request(url + "/functions/v1/site-api", body, {"content-type": "application/json", "x-site-key": key})
+            d = json.load(urllib.request.urlopen(req, timeout=20))
+            return d["id"], d["content"] or {}
+        except Exception as e:
+            if not wait: sys.exit(f"The published content could not be read ({e}). The live website was not changed.")
+            time.sleep(wait)
+
+def used_photos():
+    seen = set(re.findall(r"u_[0-9a-f]{16}", "".join(FILES.values())))
+    return {k: v for k, v in UPLOADS.items() if k in seen}
+
+def write_site(version):
+    """dist/ is everything the public can open. Photos added in the editor are copied in, so visitors never wait for the database."""
+    shutil.rmtree(DIST, ignore_errors=True)
+    shutil.copytree(os.path.join(ROOT, "assets"), os.path.join(DIST, "assets"))
+    shutil.copy(os.path.join(ROOT, "site.webmanifest"), DIST)
+    for k, u in used_photos().items():
+        for name in [f"{k}.jpg"] + [f"{k}-{w}.{u['ext']}" for w in u["sizes"]]:
+            data = urllib.request.urlopen(PHOTO_URL + name, timeout=30).read()
+            open(os.path.join(DIST, "assets/img", name), "wb").write(data)
+    for path, text in {**FILES, "assets/js/config.js": config_js(), "content-version.json": json.dumps({"version": version})}.items():
+        out = os.path.join(DIST, path)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        open(out, "w").write(text)
+
+def main():
+    # First with the starting content: the committed files must not depend on what is published.
+    apply({}); pages()
+    write_csp()
+    keep("api/_admin.html", FILES["admin.html"])
+    keep("api/_content.json", json.dumps({"sections": schema.SECTIONS, "photos": {k: {"src": f"/assets/img/{v[0]}-400.webp", "alt": v[1]} for k, v in IMG.items() if not k.startswith("pair_")}}, ensure_ascii=False, indent=1) + "\n")
+    version, changes = published()
+    apply(changes); pages()
+    del FILES["admin.html"]  # never public: api/admin.js serves api/_admin.html after sign-in
+    write_site(version)
+    print("built", len(PAGES), "indexed pages, content version", version)
+
+def preview(changes, path, link):
+    """One page of a draft, for api/site_preview.py. None if there is no such page."""
+    global ONLY
+    apply(changes, link)
+    ONLY = path
+    pages()
+    if path == "config.js":  # requests sent from a preview are not saved
+        return config_js() + 'window.HB_CONFIG.formEndpoint = "";\n'
+    doc = FILES.get(path)
+    return doc and doc.replace('src="/assets/js/config.js"', f'src="/preview/config.js?{link}"').replace("<body>", '<body><p style="position:fixed;z-index:200;left:50%;top:6px;transform:translateX(-50%);margin:0;padding:4px 14px;border-radius:99px;background:#D5AD62;color:#09271D;font:700 13px/1.5 sans-serif;white-space:nowrap;pointer-events:none">Preview, not live yet</p>', 1)
+
+def pages():
     page("index.html", "Hayat Builder LLC | General Contractor in New Jersey", "New Jersey general contractor for new house construction, extensions, concrete driveways, sidewalks and renovations. Licensed & insured, NJ #13VH13817900. Free estimates.", home, "index.html", scripts=("home.js", "forms.js"), prio=1.0)
     page("about.html", "About Hayat Builder LLC | New Jersey General Contractor", "Hayat Builder LLC is a licensed and insured New Jersey general contractor focused on quality craftsmanship, clear communication and attention to detail.", about, "about.html", prio=0.8)
     page("services.html", "Construction Services in New Jersey | Hayat Builder LLC", "New house construction, extensions, concrete driveways, sidewalk installation and renovations & additions across New Jersey.", services_index, "services", prio=0.9)
@@ -853,7 +1042,7 @@ def build():
     page("projects.html", "Projects & Gallery | Hayat Builder LLC, New Jersey", "Completed construction projects by Hayat Builder LLC in New Jersey, with a filterable photo gallery.", projects_index, "projects.html", prio=0.8)
     for p in PROJECTS: project_page(p)
     page("process.html", "Our Construction Process | Hayat Builder LLC", "Consultation, planning, construction and final handover: how Hayat Builder LLC runs your project.", process, "process.html", prio=0.7)
-    page("testimonials.html", "Client Testimonials | Hayat Builder LLC", "Genuine reviews from Hayat Builder LLC customers in New Jersey.", testimonials, "testimonials.html", noindex=not HAS_REVIEWS, prio=0.5)
+    page("testimonials.html", "Client Testimonials | Hayat Builder LLC", "Genuine reviews from Hayat Builder LLC customers in New Jersey.", testimonials, "testimonials.html", noindex=not REVIEWS, prio=0.5)
     page("service-areas.html", "Service Areas in New Jersey | Hayat Builder LLC", "Hayat Builder LLC serves residential and commercial clients in New Jersey. Check your location.", areas, "service-areas.html", scripts=("nj-places.js",), prio=0.7)
     page("blog.html", "Blog & Insights | Hayat Builder LLC", "Practical construction guidance for New Jersey homeowners.", blog, "blog.html", prio=0.6)
     for p in POSTS: post_page(p)
@@ -862,9 +1051,7 @@ def build():
     page("book-consultation.html", "Book a Consultation | Hayat Builder LLC", "Request a consultation with Hayat Builder LLC. All times in Eastern Time.", booking, "book-consultation.html", scripts=("nj-places.js", "hours.js", "forms.js"), prio=0.8)
     page("client-login.html", "Client Login | Hayat Builder LLC", "Sign in to the Hayat Builder client portal.", login, "client-login.html", scripts=("portal.js",), noindex=True, light=True)
     page("client-dashboard.html", "Client Dashboard | Hayat Builder LLC", "Hayat Builder client project dashboard.", dash_client, "client-login.html", scripts=("portal.js",), noindex=True)
-    page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js",), noindex=True)
-    # Never leave the admin page in the site root, where it would be public: api/admin.js serves it after sign-in.
-    os.replace(os.path.join(ROOT, "admin.html"), os.path.join(ROOT, "api/_admin.html"))
+    page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js", "editor.js"), noindex=True)
     page("admin-portal.html", "Admin Portal | Hayat Builder LLC", "Sign in to the Hayat Builder admin panel.", admin_portal, "", scripts=("portal.js",), noindex=True, light=True)
     page("privacy-policy.html", "Privacy Policy | Hayat Builder LLC", "How Hayat Builder LLC collects and uses personal information.", legal("privacy"), "", prio=0.3)
     page("terms-of-use.html", "Terms of Use | Hayat Builder LLC", "Terms for using the Hayat Builder LLC website.", legal("terms"), "", prio=0.3)
@@ -872,10 +1059,8 @@ def build():
     # contact page gets forms.js too
     # sitemap + robots
     sm = "".join(f'<url><loc>{SITE["base_url"]}/{"" if p=="index.html" else p.replace(".html","")}</loc><priority>{pr:.1f}</priority></url>' for p, pr in PAGES)
-    open(os.path.join(ROOT, "sitemap.xml"), "w").write(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>\n')
-    open(os.path.join(ROOT, "robots.txt"), "w").write(f'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /client-dashboard\nDisallow: /client-login\n\nSitemap: {SITE["base_url"]}/sitemap.xml\n')
-    write_csp()
-    print("built", len(PAGES), "indexed pages")
+    FILES["sitemap.xml"] = (f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>\n')
+    FILES["robots.txt"] = (f'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /preview\nDisallow: /client-dashboard\nDisallow: /client-login\n\nSitemap: {SITE["base_url"]}/sitemap.xml\n')
 
 if __name__ == "__main__":
-    build()
+    main()
