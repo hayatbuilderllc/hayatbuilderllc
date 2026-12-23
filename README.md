@@ -17,6 +17,7 @@ assets/js/house3d.js    the 3D house itself: shapes, textures, light, camera (Th
 assets/js/forms.js      estimate builder, consultation booking, quick contact
 assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
 assets/js/editor.js     website editor in the admin panel (styles in assets/css/editor.css)
+assets/js/sheet.js      "Google Sheets" section of the admin panel
 assets/js/portal.js     admin panel; client login and dashboard (preview only, not built yet)
 assets/img/             logo and project photos; the -400/-800/-1200 AVIF and WebP files are generated
 assets/img/build-stage-* computer pictures for the Blueprint to Reality section; same viewpoint as build-finished.jpg
@@ -27,6 +28,8 @@ _build/schema.py        what the website editor can change, with every starting 
 _build/build.py         page templates; makes dist/, api/_admin.html, api/_content.json and the policy in vercel.json
 api/enquiries.js        checks and saves the website's forms; lists confirmed consultation times
 api/admin-data.js       enquiries and bookings for the signed-in admin panel
+api/admin-sheet.js      "Google Sheets" in the admin panel: connect the owner's sheet, bring it up to date (logic in api/_sheet.js)
+api/_lead-sheet.gs      the script the owner pastes into their own Google account; it makes the sheet and writes the rows
 api/backup.js           daily copy of all enquiries to the private Vercel Blob store (cron in vercel.json)
 api/admin-content.js    website editor: save, preview, publish, bring back a version (checks in api/_content.js)
 api/site_preview.py     draft pages for the editor's preview
@@ -88,6 +91,16 @@ Supabase project `hayat-builder` (`xiqdfcmnftkczchhbknw`, free plan). Forms go b
 - Backups: `backups/production/` in the Vercel Blob store, one file a day, last 14 kept. Photos are not included.
 - After changing `supabase/functions/site-api`, deploy it to Supabase. After changing the Supabase project, update `SUPABASE_URL` in `_build/build.py` and rebuild.
 - Analytics IDs need their address allowed in the Content-Security-Policy (`write_csp` in `_build/build.py`).
+
+## Google Sheet of leads
+- The database stays the main store. After a lead is saved, `api/_sheet.js` sends it to a Google Apps Script web app in the owner's
+  account, which writes one row in a private sheet it made there. No Google password or key is kept here.
+- The owner connects it once in the panel. The script's link and its private key are in the private Blob store (`admin/google-sheet-production.json`).
+- `sheet_state` on `enquiries` and `bookings` marks what still has to be sent. If Google cannot be reached, rows go with the next lead,
+  the next time the panel is opened, or the daily backup. Visitors never wait for it.
+- Contacted / Not contacted works both ways for enquiries. Bookings only go from the panel to the sheet. Notes stay in the sheet.
+- Visitors' text is written as plain text, so it cannot run as a formula.
+- After changing `api/_lead-sheet.gs`, the owner has to paste it again and deploy a new version.
 
 ## Honest-by-default behaviour
 - Forms open WhatsApp with the details filled in; the visitor presses send there, so the page never claims delivery. Email and copy are offered as well.
