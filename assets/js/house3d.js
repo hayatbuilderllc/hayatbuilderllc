@@ -96,6 +96,8 @@ window.HBHouse = (() => {
 
     const lin = c => new T.Color(c).convertSRGBToLinear(); // colours below are written the usual web way
     const std = (o, name, bump) => new T.MeshStandardMaterial(Object.assign({ roughness: .9, metalness: 0, envMapIntensity: .5 }, name && { map: tex[name][0], bumpMap: tex[name][1], bumpScale: bump || 0 }, o, o.color && { color: lin(o.color) }, o.emissive && { emissive: lin(o.emissive) }));
+    // a cheaper material for the lawn and plants, which cover most of the picture; glow stands in for light from the sky
+    const soft = (name, c, glow, o) => new T.MeshLambertMaterial(Object.assign({ map: tex[name][0], color: lin(c), emissive: lin(c), emissiveMap: tex[name][0], emissiveIntensity: glow }, o));
     const mats = {
       stucco: std({}, 'stucco', .006), stone: std({ color: 0xcfc8be }, 'stone', .05), cap: std({ color: 0xbfb9ad }, 'concrete'), roof: std({ roughness: .95 }, 'shingle', .03),
       white: std({ color: 0xf1efe9 }), black: std({ color: 0x17191c, roughness: .45, envMapIntensity: .9 }), door: std({ color: 0x23272c, roughness: .4, envMapIntensity: .9 }),
@@ -249,13 +251,13 @@ window.HBHouse = (() => {
     { const p = lawn.attributes.position, u = lawn.attributes.uv, c = []; // light and dark patches, so the grass is not one flat green
       for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), v = .8 + .1 * Math.sin(x * .41 + Math.sin(z * .33) * 2) + .08 * Math.sin(z * .72 - x * .27) + rnd(-.07, .07); u.setXY(i, x, z); c.push(v * 1.04, v, v * .9); }
       lawn.setAttribute('color', new T.Float32BufferAttribute(c, 3)); }
-    const ground = new T.Mesh(lawn, std({ roughness: 1, envMapIntensity: .3, vertexColors: true, color: 0xcfc9b8 }, 'grass')); ground.position.y = -.02; ground.receiveShadow = true; scene.add(ground);
+    const ground = new T.Mesh(lawn, soft('grass', 0xd2bfae, .1, { vertexColors: true })); ground.position.y = -.02; ground.receiveShadow = true; ground.renderOrder = 3; scene.add(ground); // drawn after the house, so hidden grass costs nothing
     const shade = canvas(256, 256, g => { g.filter = 'blur(7px)'; g.fillStyle = 'rgba(0,0,0,.55)'; const k = 256 / 36, r = (x0, x1, z0, z1) => g.fillRect((x0 + 18) * k, (z0 + 22) * k, (x1 - x0) * k, (z1 - z0) * k); r(-11.2, 11.2, -8, 1); r(-4.8, 11.6, 0, 4.7); r(-4, 4.5, -14, -8); });
     const sm = new T.Mesh(new T.PlaneGeometry(36, 36), new T.MeshBasicMaterial({ map: new T.CanvasTexture(shade), transparent: true, depthWrite: false })); sm.rotation.x = -Math.PI / 2; sm.position.set(0, .085, -4); scene.add(sm);
-    const dome = new T.Mesh(new T.SphereGeometry(90, 40, 24), new T.MeshBasicMaterial({ map: tex.sky[0], side: T.BackSide, toneMapped: false })); scene.add(dome);
+    const dome = new T.Mesh(new T.SphereGeometry(90, 40, 24), new T.MeshBasicMaterial({ map: tex.sky[0], side: T.BackSide, toneMapped: false })); dome.renderOrder = 4; scene.add(dome);
 
     /* trees, shrubs and flowers: small leaf cards facing outwards */
-    const leaf = c => new T.MeshStandardMaterial({ map: tex.leaves[0], color: lin(c), alphaTest: .4, side: T.DoubleSide, roughness: 1, metalness: 0, envMapIntensity: .5 });
+    const leaf = c => soft('leaves', c, .3, { alphaTest: .4, side: T.DoubleSide });
     const crown = (blobs, n, size) => {
       const MID = V(...blobs[blobs.length - 1]); // leaves are lit as one round crown
       const p = [], nm = [], u = [], q = new T.Quaternion(), e = new T.Euler();
@@ -266,7 +268,7 @@ window.HBHouse = (() => {
       } });
       const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new T.Float32BufferAttribute(nm, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(u, 2)); return g;
     };
-    const plant = (g, m, x, y, z, s = 1, r = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = r; o.castShadow = true; o.customDepthMaterial = depth; scene.add(o); return o; };
+    const plant = (g, m, x, y, z, s = 1, r = 0) => { const o = new T.Mesh(g, m); o.position.set(x, y, z); o.scale.setScalar(s); o.rotation.y = r; o.castShadow = true; o.renderOrder = 2; o.customDepthMaterial = depth; scene.add(o); return o; };
     const depth = new T.MeshDepthMaterial({ depthPacking: T.RGBADepthPacking, map: tex.leaves[0], alphaTest: .45 });
     const gold = leaf(0xe0ab45), amber = leaf(0xcf8338), green = leaf(0x7d9447), dark = leaf(0x5a7d3c), bloom = leaf(0xf2f0dc), pink = leaf(0xc45f78);
     const oak = crown([[0, 6.2, 0, 2.5], [1.7, 5.2, .5, 1.8], [-1.6, 5, -.4, 1.9], [.2, 4.9, 1.6, 1.7], [-.2, 5.3, -1.7, 1.8], [.4, 8, .1, 1.6], [0, 5.6, 0, 1.9]], 60, .55);
@@ -290,7 +292,7 @@ window.HBHouse = (() => {
   // marks: [{ n, p: marker position, look: point to look at, th: angle around the house, ph: angle from above, r: distance }]
   async function mount({ T, vp, marks, reduce, onPick }) {
     const renderer = new T.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    let ratio = Math.min(devicePixelRatio, 2);
+    const sharp = Math.min(devicePixelRatio, 2); let moving = sharp, ratio = sharp, still = 0; // slower phones draw fewer pixels while the view moves, then one sharp picture when it stops
     renderer.setPixelRatio(ratio); renderer.outputEncoding = T.sRGBEncoding; renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = .92;
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
     renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; // nothing moves, so shadows are drawn once
@@ -332,18 +334,21 @@ window.HBHouse = (() => {
       });
     };
 
+    const setRatio = v => { ratio = v; renderer.setPixelRatio(v); size(); };
     let raf = 0, last = 0, slow = 0;
     const frame = now => {
       raf = 0; const gap = last ? now - last : 16; last = now;
       if (goal) {
-        const k = reduce ? 1 : 1 - Math.exp(-Math.min(gap, 60) / 190); let left = 0;
+        const k = reduce ? 1 : 1 - Math.exp(-Math.min(gap, 130) / 190); let left = 0;
         for (const a in goal) { const d = goal[a] - view[a]; view[a] += d * k; left += Math.abs(d) * (a === 'th' || a === 'ph' ? 12 : 1); }
         if (left < .03) { Object.assign(view, goal); goal = null; }
       }
+      if (ratio !== moving) setRatio(moving);
       draw();
-      if (gap > 34 && gap < 400) slow++; else if (slow) slow -= .5;
-      if (slow > 6 && ratio > 1) { ratio = Math.max(1, ratio - .35); slow = 0; renderer.setPixelRatio(ratio); size(); draw(); } // slower phone: draw fewer pixels to stay smooth
-      if (goal) raf = requestAnimationFrame(frame); else last = 0;
+      if (gap > 30 && gap < 500) slow++; else if (slow) slow -= .5;
+      if (slow > 3 && moving > .75) { moving = Math.max(.75, moving * .75); slow = 0; }
+      if (goal) raf = requestAnimationFrame(frame);
+      else { clearTimeout(still); still = setTimeout(() => { last = 0; if (!raf && ratio !== sharp) { setRatio(sharp); draw(); } }, 160); }
     };
     const req = () => { if (!raf) raf = requestAnimationFrame(frame); };
     const go = g => { const turn = (g.th - view.th) % (2 * Math.PI); g.th = view.th + (turn > Math.PI ? turn - 2 * Math.PI : turn < -Math.PI ? turn + 2 * Math.PI : turn); goal = g; req(); };

@@ -15,7 +15,8 @@ assets/js/main.js       navigation, mega menu, mobile menu, reveals, gallery + l
 assets/css/motion.css  motion + UX layer: page transitions, card spotlight, form polish
 assets/css/phone.css   phone layout (820px and below): first screens, menu bar, cards, forms; not loaded into the desktop layout
 assets/js/motion.js     motion + UX behaviour: photo slider, mobile action bar (no dependencies, disabled for reduced-motion)
-assets/js/home.js       Blueprint-to-Reality (plain JS) + 3D house explorer (Three.js, lazy)
+assets/js/home.js       Blueprint-to-Reality (plain JS) + the 3D explorer's markers and side panel
+assets/js/house3d.js    the 3D house itself: shapes, textures, light, camera (Three.js); loaded only on request
 assets/js/forms.js      estimate builder, consultation booking, quick contact
 assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
 assets/js/portal.js     client login / dashboard / admin (Supabase when configured)
