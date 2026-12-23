@@ -12,6 +12,11 @@
   });
   const STATUSES = ['New enquiry', 'Contacted', 'Consultation scheduled', 'Estimate in progress', 'Estimate sent', 'Approved', 'Project in progress', 'Completed', 'Closed'];
 
+  /* ---------- show password ---------- */
+  $$('[data-showpw]').forEach(box => box.addEventListener('change', () => {
+    $$('input[autocomplete$="password"]', box.form).forEach(i => { i.type = box.checked ? 'text' : 'password'; });
+  }));
+
   /* ---------- login ---------- */
   const lf = $('[data-login]');
   if (lf) {
@@ -63,33 +68,46 @@
   if (tabs.length) {
     const show = id => { tabs.forEach(t => t.classList.toggle('cur', t.dataset.tab === id)); $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== id); };
     tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.tab)));
-    // Sample leads: fictional, no real customer data.
-    let leads = [
-      ['HB-EST-SAMPLE1', 'Sample Lead A', 'Concrete Driveways', 'Sample date', 'New enquiry'],
-      ['HB-EST-SAMPLE2', 'Sample Lead B', 'New House Construction', 'Sample date', 'Consultation scheduled'],
-      ['HB-EST-SAMPLE3', 'Sample Lead C', 'Sidewalk Installation', 'Sample date', 'Estimate sent'],
-      ['HB-EST-SAMPLE4', 'Sample Lead D', 'Extensions', 'Sample date', 'Contacted'],
-      ['HB-EST-SAMPLE5', 'Sample Lead E', 'Renovations & Additions', 'Sample date', 'Approved'],
-    ].map(([ref, name, service, date, status]) => ({ ref, name, service, date, status }));
+    $$('[data-goto]').forEach(b => b.addEventListener('click', () => { show(b.dataset.goto); $('#p-cur').focus(); }));
+
+    // Result of a password change (api/admin-password.js sends the browser back with ?password=...).
+    const result = new URLSearchParams(location.search).get('password');
+    const text = {
+      changed: 'Your password is changed. Use the new one next time you sign in.',
+      wrong: 'The current password is not right. Nothing was changed.',
+      short: 'The new password needs at least 10 characters. Nothing was changed.',
+      mismatch: 'The two new passwords are different. Nothing was changed.',
+      same: 'The new password is the same as the current one. Choose a different one.',
+      wait: 'Too many attempts. Wait 15 minutes, then try again.',
+      failed: 'The password could not be saved. Nothing was changed. Please try again.',
+    }[result];
+    if (text) {
+      show('password');
+      $('[data-pwmsg]').innerHTML = `<div class="status${result === 'changed' ? '' : ' bad'}" style="margin-top:0">${text}</div>`;
+      history.replaceState(null, '', location.pathname);
+    }
+
+    // Filled from the database once it is connected (see the end of this block).
+    let leads = [];
     const body = $('[data-leads]'), q = $('[data-lsearch]'), fsel = $('[data-lfilter]'), lout = $('[data-lout]');
     fsel.innerHTML += STATUSES.map(s => `<option>${s}</option>`).join('');
     const draw = () => {
       const s = q.value.trim().toLowerCase(), f = fsel.value;
       const rows = leads.filter(l => (!f || l.status === f) && (!s || [l.ref, l.name, l.service].join(' ').toLowerCase().includes(s)));
-      body.innerHTML = rows.map(l => `<tr><td>${esc(l.ref)}</td><td>${esc(l.name)}</td><td>${esc(l.service)}</td><td>${esc(l.date)}</td><td><label class="sr" for="st-${esc(l.ref)}">Status for ${esc(l.ref)}</label><select id="st-${esc(l.ref)}" data-ref="${esc(l.ref)}" style="min-height:40px">${STATUSES.map(x => `<option${x === l.status ? ' selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan="5">No leads match these filters.</td></tr>';
+      body.innerHTML = rows.map(l => `<tr><td>${esc(l.ref)}</td><td>${esc(l.name)}</td><td>${esc(l.service)}</td><td>${esc(l.date)}</td><td><label class="sr" for="st-${esc(l.ref)}">Status for ${esc(l.ref)}</label><select id="st-${esc(l.ref)}" data-ref="${esc(l.ref)}" style="min-height:40px">${STATUSES.map(x => `<option${x === l.status ? ' selected' : ''}>${x}</option>`).join('')}</select></td></tr>`).join('') || `<tr><td colspan="5">${leads.length ? 'No leads match these filters.' : 'No leads yet.'}</td></tr>`;
       const k = $('[data-kpis]'), by = s => leads.filter(l => l.status === s).length;
       k.innerHTML = [['Total leads', leads.length], ['New enquiries', by('New enquiry')], ['Estimates sent', by('Estimate sent')], ['Approved', by('Approved')]].map(([a, b]) => `<div class="kpi"><small>${a}</small><b>${b}</b></div>`).join('');
       const max = Math.max(1, ...STATUSES.map(by));
-      $('[data-pipeline]').innerHTML = STATUSES.map(s => `<div style="display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 30px;gap:10px;align-items:center;margin:6px 0;font-size:.9rem"><span>${s}</span><div class="pbar"><i style="width:${by(s) / max * 100}%"></i></div><b>${by(s)}</b></div>`).join('');
+      $('[data-pipeline]').innerHTML = !leads.length ? '<p class="muted">No leads yet.</p>' : STATUSES.map(s => `<div style="display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr) 30px;gap:10px;align-items:center;margin:6px 0;font-size:.9rem"><span>${s}</span><div class="pbar"><i style="width:${by(s) / max * 100}%"></i></div><b>${by(s)}</b></div>`).join('');
     };
     body.addEventListener('change', async e => {
       const sel = e.target.closest('[data-ref]'); if (!sel) return;
       const l = leads.find(x => x.ref === sel.dataset.ref); l.status = sel.value; draw();
       if (live) { const c = await client(); const { error } = await c.from('estimate_requests').update({ status: sel.value }).eq('reference', l.ref); lout.textContent = error ? 'Could not save the status. Try again.' : `Saved: ${l.ref} is now ${sel.value}.`; }
-      else lout.textContent = `Preview only: ${l.ref} set to ${sel.value} (not saved).`;
     });
     q.addEventListener('input', draw); fsel.addEventListener('change', draw);
     $('[data-export]').addEventListener('click', e => {
+      if (!leads.length) { lout.textContent = 'There are no leads to copy yet.'; return; }
       const csv = ['Reference,Name,Service,Received,Status', ...leads.map(l => [l.ref, l.name, l.service, l.date, l.status].map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))].join('\n');
       navigator.clipboard?.writeText(csv).then(() => { e.target.textContent = 'CSV copied'; }, () => { lout.textContent = 'Copying is blocked in this browser.'; });
     });
