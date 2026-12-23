@@ -12,7 +12,8 @@ admin-portal.html, privacy-policy.html, terms-of-use.html, 404.html
 assets/css/site.css     design system (colours, type, components, motion, reduced-motion)
 assets/js/config.js     public settings: form endpoint, Supabase public keys, analytics IDs, hours, reviews
 assets/js/main.js       navigation, mega menu, mobile menu, reveals, gallery + lightbox, helper, consent
-assets/css/motion.css  motion + UX layer: page transitions, card spotlight, mobile action bar, form polish
+assets/css/motion.css  motion + UX layer: page transitions, card spotlight, form polish
+assets/css/phone.css   phone layout (820px and below): first screens, menu bar, cards, forms; not loaded into the desktop layout
 assets/js/motion.js     motion + UX behaviour: photo slider, mobile action bar (no dependencies, disabled for reduced-motion)
 assets/js/home.js       Blueprint-to-Reality (plain JS) + 3D house explorer (Three.js, lazy)
 assets/js/forms.js      estimate builder, consultation booking, quick contact
