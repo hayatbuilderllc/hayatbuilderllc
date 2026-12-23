@@ -19,6 +19,7 @@ assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
 assets/js/editor.js     website editor in the admin panel (styles in assets/css/editor.css)
 assets/js/portal.js     admin panel; client login and dashboard (preview only, not built yet)
 assets/img/             logo and project photos; the -400/-800/-1200 AVIF and WebP files are generated
+assets/img/build-stage-* computer pictures for the Blueprint to Reality section; same viewpoint as build-finished.jpg
 assets/fonts/           Manrope and Cormorant Garamond, self-hosted (both SIL Open Font License)
 _build/images.py        makes the small photo versions; run it after adding a JPG to assets/img
 _build/content.py       starting content: company facts, services, projects, FAQs, articles, hours
