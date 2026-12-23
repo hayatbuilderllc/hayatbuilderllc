@@ -144,24 +144,66 @@
   /* ---------- testimonials (only genuine, from config) ---------- */
   const tw = $('[data-testimonials]');
   if (tw && (C.testimonials || []).length) {
-    $('[data-tempty]').hidden = true;
     tw.className = 'posts';
     tw.innerHTML = C.testimonials.map(t => `<blockquote class="post" style="margin:0">${t.rating ? `<span class="meta" aria-label="${+t.rating} out of 5">${'★'.repeat(+t.rating)}</span>` : ''}<p style="font:500 1.35rem/1.4 var(--serif);color:var(--ink)">“${esc(t.text)}”</p><footer><b>${esc(t.name)}</b>${t.location ? ', ' + esc(t.location) : ''}${t.project ? `<br><small class="muted">${esc(t.project)}</small>` : ''}</footer></blockquote>`).join('');
   }
 
-  /* ---------- service area check (state-level only, nothing invented) ---------- */
+  /* ---------- ZIP codes and towns (data: nj-places.js, loaded only on pages that need it) ---------- */
+  // 'format' not five digits, 'invalid' no such ZIP code, 'nj' New Jersey, 'outside' real but another state
+  window.HB.zipStatus = v => {
+    if (!/^\d{5}$/.test(v)) return 'format';
+    const P = window.HB_PLACES;
+    if (!P) return /^0[78]/.test(v) ? 'nj' : /^00[0-4]/.test(v) ? 'invalid' : 'outside';
+    if (P.zips[v]) return 'nj';
+    if (!P.bin) P.bin = atob(P.bits);
+    return P.bin.charCodeAt(v >> 3) >> (v & 7) & 1 ? 'outside' : 'invalid';
+  };
+  const SHORT = { n: 'north', s: 'south', e: 'east', w: 'west', mt: 'mount', ft: 'fort', pt: 'point', st: 'saint', hts: 'heights', hgts: 'heights', pk: 'park', lk: 'lake', bch: 'beach', hbr: 'harbor', harbour: 'harbor', jct: 'junction', sq: 'square', twp: 'township', boro: 'borough' };
+  const townKey = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f'’.]/g, '').replace(/[^a-z0-9]+/g, ' ').trim()
+    .replace(/ (nj|new jersey)( usa?)?$/, '').split(' ').map(w => SHORT[w] || w).join(' ');
+  const plain = k => k.replace(/^(city|township|borough|town|village) of /, '').replace(/ (township|borough|city|town|village)$/, '');
+  const distance = (a, b) => { // edits between two words, a swapped pair counting as one
+    const d = [...Array(a.length + 1)].map((_, i) => [i]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] !== b[j - 1]));
+      if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+    }
+    return d[a.length][b.length];
+  };
+  // { name, counties } for a real New Jersey town, or { near } with the closest spelling
+  const findTown = text => {
+    const P = window.HB_PLACES, key = townKey(text);
+    if (!P || !key) return {};
+    const names = Object.keys(P.towns), hit = names.find(n => townKey(n) === key) || names.find(n => plain(townKey(n)) === plain(key));
+    const county = P.counties.find(c => `${c} county`.toLowerCase() === key);
+    if (county) return { county };
+    if (hit) return { name: hit, counties: P.towns[hit].map(i => P.counties[i]) };
+    let near = '', best = key.length > 7 ? 3 : 2;
+    names.forEach(n => { const k = townKey(n); if (Math.abs(k.length - key.length) < best) { const d = distance(key, k); if (d < best) { best = d; near = n; } } });
+    return { near };
+  };
+
+  /* ---------- service area check: is this a real New Jersey town or ZIP code? ---------- */
   const af = $('[data-area]');
+  if (af) addEventListener('DOMContentLoaded', () => { if (window.HB_PLACES) $('#area-towns').innerHTML = Object.keys(window.HB_PLACES.towns).map(n => `<option value="${esc(n)}">`).join(''); });
   if (af) af.addEventListener('submit', e => {
     e.preventDefault();
-    const v = $('#area-q').value.trim(), out = $('[data-area-out]'); out.hidden = false; out.classList.remove('bad');
-    if (!v) { out.textContent = 'Enter a town or ZIP code.'; out.classList.add('bad'); return; }
-    const zip = v.match(/^\d{5}$/);
-    if (zip) {
-      const nj = /^0[78]/.test(v);
-      out.innerHTML = nj ? `ZIP ${esc(v)} is in New Jersey, where Hayat Builder works. <a href="${R}free-estimate.html">Request a free estimate</a> and we'll confirm availability for your exact location.`
-                         : `ZIP ${esc(v)} doesn't look like a New Jersey ZIP code. Hayat Builder serves New Jersey; <a href="${R}contact.html">contact us</a> if you're unsure.`;
-      if (!nj) out.classList.add('bad');
-    } else out.innerHTML = `Hayat Builder serves New Jersey. If ${esc(v)} is in New Jersey, <a href="${R}free-estimate.html">request a free estimate</a> and we'll confirm availability for your location.`;
+    const q = $('#area-q'), v = q.value.trim(), out = $('[data-area-out]');
+    const say = (html, bad) => { out.hidden = false; out.classList.toggle('bad', !!bad); out.innerHTML = html; q.setAttribute('aria-invalid', !!bad); if (bad) q.focus(); };
+    const cta = `<a href="${R}free-estimate">Request a free estimate</a> and we'll confirm availability for your exact location.`;
+    if (!v) return say('Enter a town or ZIP code.', true);
+    if (/^[\d\s-]+$/.test(v)) {
+      const zip = v.replace(/^(\d{5})[\s-]*\d{4}$/, '$1'), st = window.HB.zipStatus(zip), city = window.HB_PLACES?.zips[zip];
+      if (st === 'nj') return say(`<b>Yes, ${esc(zip)}${city ? ` (${esc(city)})` : ''} is in New Jersey,</b> where Hayat Builder works. ${cta}`);
+      if (st === 'outside') return say(`<b>${esc(zip)} is outside New Jersey.</b> Hayat Builder serves New Jersey. If your project is in New Jersey, check the ZIP code or enter the town.`, true);
+      return say(st === 'format' ? 'A ZIP code has 5 digits, like 07001.' : `<b>We can't find ZIP code ${esc(zip)}.</b> Check the five digits, or enter your town.`, true);
+    }
+    if (!window.HB_PLACES) return say(`Hayat Builder serves New Jersey. If ${esc(v)} is in New Jersey, ${cta.replace('Request', 'request')}`);
+    const t = findTown(v);
+    if (t.county) return say(`<b>Yes, ${esc(t.county)} County is in New Jersey,</b> where Hayat Builder works. ${cta}`);
+    if (t.name) return say(`<b>Yes, ${esc(t.name)} is in New Jersey</b> (${esc(t.counties.join(', '))} ${t.counties.length > 1 ? 'counties' : 'County'}), where Hayat Builder works. ${cta}`);
+    say(`<b>We don't recognise "${esc(v)}" as a New Jersey town.</b> ${t.near ? `Did you mean ${esc(t.near)}? Check the spelling` : 'Check the spelling'}, or enter your 5-digit ZIP code. If you're sure it's right, <a href="${R}contact">contact us</a> and we'll check for you.`, true);
   });
 
   /* ---------- quick answers helper (pre-written, not AI) ---------- */
@@ -169,12 +211,12 @@
   if (hb && hp) {
     const log = $('.log', hp), qs = $('.qs', hp);
     const QA = [
-      ['What services do you offer?', `New house construction, extensions, concrete driveways, sidewalk installation, and renovations & additions, for residential and commercial properties. <a href="${R}services.html">See all services</a>.`],
-      ['Do you give free estimates?', `Yes, estimates are free and no-obligation. <a href="${R}free-estimate.html">Start the estimate builder</a> or call <a href="tel:+17326429879">(732) 642-9879</a>.`],
+      ['What services do you offer?', `New house construction, extensions, concrete driveways, sidewalk installation, and renovations & additions, for residential and commercial properties. <a href="${R}services">See all services</a>.`],
+      ['Do you give free estimates?', `Yes, estimates are free and no-obligation. <a href="${R}free-estimate">Start the estimate builder</a> or call <a href="tel:+17326429879">(732) 642-9879</a>.`],
       ['How much will my project cost?', `Every project is different, so we don't publish prices. Request a free estimate and the team will assess your project. Any estimate is non-binding until a professional assessment.`],
-      ['Where do you work?', `Hayat Builder serves New Jersey. <a href="${R}service-areas.html">Check your location</a>.`],
+      ['Where do you work?', `Hayat Builder serves New Jersey. <a href="${R}service-areas">Check your location</a>.`],
       ['Are you licensed and insured?', 'Yes. Hayat Builder LLC is licensed and insured and displays NJ License #13VH13817900.'],
-      ['Can I book a consultation?', `Yes. <a href="${R}book-consultation.html">Request a consultation time</a> (Eastern Time). The team confirms every appointment.`],
+      ['Can I book a consultation?', `Yes. <a href="${R}book-consultation">Request a consultation time</a> (Eastern Time). The team confirms every appointment.`],
       ['Structural or engineering question', 'Structural questions need a qualified professional to look at your property. Please call (732) 642-9879 or request a consultation; we can\'t give structural advice here.'],
       ['Talk to a person', 'Call <a href="tel:+17326429879">(732) 642-9879</a> or email <a href="mailto:info@hayatbuilderllc.com">info@hayatbuilderllc.com</a>.'],
     ];
@@ -204,7 +246,7 @@
       const b = document.createElement('div');
       b.className = 'notice'; b.setAttribute('role', 'region'); b.setAttribute('aria-label', 'Cookie consent');
       b.style.cssText = 'position:fixed;right:18px;bottom:80px;z-index:95;max-width:380px;background:var(--paper);box-shadow:var(--shadow)';
-      b.innerHTML = `<b>Analytics cookies</b>We use analytics to understand how the site is used. <a href="${R}privacy-policy.html">Privacy Policy</a><div class="row" style="margin-top:10px"><button class="btn btn-dark" type="button" data-c="yes">Accept</button><button class="btn btn-ghost" type="button" data-c="no">Decline</button></div>`;
+      b.innerHTML = `<b>Analytics cookies</b>We use analytics to understand how the site is used. <a href="${R}privacy-policy">Privacy Policy</a><div class="row" style="margin-top:10px"><button class="btn btn-dark" type="button" data-c="yes">Accept</button><button class="btn btn-ghost" type="button" data-c="no">Decline</button></div>`;
       document.body.append(b);
       b.addEventListener('click', e => { const c = e.target.dataset.c; if (!c) return; try { localStorage.setItem('hb_consent', c); } catch (er) {} if (c === 'yes') load(); b.remove(); });
     }

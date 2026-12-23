@@ -4,7 +4,7 @@
   "functions": { "api/admin.js": { "includeFiles": "api/_admin.html" } },
   "rewrites": [{ "source": "/admin", "destination": "/api/admin" }],
   "headers": [
-    { "source": "/assets/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
+    { "source": "/assets/((?!js/config\\.js).*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/(.*)", "headers": [
       { "key": "X-Content-Type-Options", "value": "nosniff" },
       { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },

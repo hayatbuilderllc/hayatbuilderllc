@@ -146,6 +146,7 @@ PROJECTS = [
         ],
         "scope": ["New house construction", "Concrete driveway", "Concrete walkway and front steps", "Stone-faced retaining walls"],
         "gallery": ["front_wide", "three_q", "elevation", "entry", "drive_garage", "drive_side", "garage_add", "garage_drive_p", "side_drive_p", "garage_car_p"],
+        # Not shown on the site: details Hayat Builder still has to supply.
         "pending": ["Town / county", "Construction timeline", "Progress photos", "Before photos", "Project video"],
     }
 ]
