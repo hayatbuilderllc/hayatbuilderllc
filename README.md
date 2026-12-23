@@ -16,6 +16,7 @@ assets/css/motion.css  motion + UX layer: page transitions, card spotlight, mobi
 assets/js/motion.js     motion + UX behaviour (no dependencies, disabled for reduced-motion)
 assets/js/home.js       Blueprint-to-Reality (GSAP ScrollTrigger) + 3D house explorer (Three.js, lazy)
 assets/js/forms.js      estimate builder, consultation booking, quick contact
+assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
 assets/js/portal.js     client login / dashboard / admin (Supabase when configured)
 assets/img/             original Hayat Builder logo and project photos (JPG + WebP)
 _build/content.py       ALL company facts, services, projects, FAQs, articles (edit here)
@@ -28,10 +29,18 @@ vercel.json             clean URLs, caching, security headers, redirects
 ## Edit content
 1. Change `_build/content.py` (or templates in `_build/build.py`).
 2. Run `python3 _build/build.py` from the site root.
-3. Preview: `python3 -m http.server` and open http://localhost:8000.
+3. Preview with clean URLs: `npx serve` and open the address it prints.
 
 Reviews and before/after pairs are added in `assets/js/config.js` (`testimonials`, `beforeAfter`).
-Those sections stay hidden or show a "coming soon" state while the lists are empty.
+Those sections, and the links to them, are left out while the lists are empty. Run the build after changing them.
+
+Consultation hours, holidays and other closed dates are in `consultationHours` in `assets/js/config.js`.
+**The values there are placeholders until Hayat Builder confirms them.** No rebuild is needed for these.
+
+ZIP codes and New Jersey towns come from `assets/js/nj-places.js`. Refresh them about once a year with
+`pip install zipcodes && python3 _build/nj_places.py`, then run the build.
+
+Write internal links with `.html` in the templates: the build turns them into the clean URLs Vercel serves.
 
 ## Deploy (staging first)
 1. Push this folder to a new branch of the Hayat repository (keep the current site as a backup).

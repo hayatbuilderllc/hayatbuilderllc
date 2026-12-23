@@ -18,8 +18,39 @@ window.HB_CONFIG = {
 
   whatsapp: "17326429879",
 
-  // PENDING: replace with Hayat Builder's real consultation hours (Eastern Time).
-  consultationHours: { days: [1, 2, 3, 4, 5, 6], start: 9, end: 17, slotMinutes: 60, leadDays: 1, horizonDays: 60 },
+  // PENDING, NOT CONFIRMED BY HAYAT BUILDER: these hours and holidays are placeholders.
+  // All times are Eastern Time on a 24-hour clock. Changing this file needs no rebuild.
+  consultationHours: {
+    // [opening, closing] for each weekday, or null when closed. 9.5 means 9:30.
+    week: {
+      sunday: null,
+      monday: [9, 17],
+      tuesday: [9, 17],
+      wednesday: [9, 17],
+      thursday: [9, 17],
+      friday: [9, 17],
+      saturday: [9, 17]
+    },
+    slotMinutes: 60,  // length of one appointment
+    leadDays: 1,      // earliest booking: 1 = tomorrow
+    horizonDays: 60,  // latest booking, in days from today
+
+    // Closed on these holidays every year. Remove a line if you work that day. Also available:
+    // "Martin Luther King Jr. Day", "Presidents' Day", "Juneteenth", "Columbus Day",
+    // "Veterans Day", "Day after Thanksgiving", "Christmas Eve", "New Year's Eve"
+    holidays: [
+      "New Year's Day",
+      "Memorial Day",
+      "Independence Day",
+      "Labor Day",
+      "Thanksgiving",
+      "Christmas Day"
+    ],
+
+    // Any other closed dates, for example vacations or days that are fully booked.
+    // { from: "2027-08-02", to: "2027-08-06", reason: "summer break" }   ("to" and "reason" are optional)
+    closedDates: []
+  },
 
   // Genuine, permission-given reviews only. The public section stays hidden while empty.
   // { name: "First L.", text: "...", rating: 5, project: "Concrete driveway", location: "Town, NJ" }
