@@ -417,7 +417,7 @@ def home(R):
 <section class="dark" style="background:var(--forest-2)" id="explorer"><div class="wrap">
  <div class="head rv"><p class="kicker">Interactive</p><h2>Explore a House in 3D</h2><p class="lead">Rotate a conceptual house model and tap the markers to see which part of a home each of our services covers.</p></div>
  <div class="x3d rv" data-x3d>
-  <div class="vp" id="x3d-vp">
+  <div class="vp" id="x3d-vp" data-src="{R}assets/js/house3d.js">
    <div class="poster"><div>{HOUSE_STAGES.replace('class="p', 'class="p on')}<p style="margin:18px 0">The 3D model loads only when you ask for it.</p><button class="btn btn-gold" type="button" id="x3d-load">Load 3D explorer {ar()}</button></div></div>
    <span class="lbl">Conceptual model, not a real project</span>
   </div>

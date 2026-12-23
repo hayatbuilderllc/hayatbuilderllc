@@ -387,6 +387,7 @@ a:hover .ic.draw *,.svc:hover .ic *{animation:redraw 1.2s var(--ease)}
 .x3d .poster svg{width:min(360px,80%);opacity:.8}
 .x3d .hs{position:absolute;width:34px;height:34px;margin:-17px 0 0 -17px;border-radius:50%;border:1px solid var(--gold);background:rgba(6,26,20,.75);color:var(--gold);font:700 .8rem/1 var(--sans);cursor:pointer;display:grid;place-items:center;transition:transform .3s,background .3s}
 .x3d .hs::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:1px solid rgba(213,173,98,.5);animation:pulse 2s infinite}
+.x3d .hs.behind:not([aria-pressed=true]):not(:focus-visible){opacity:.45}
 .x3d .hs[aria-pressed=true],.x3d .hs:hover{background:var(--gold);color:var(--forest-3);transform:scale(1.1)}
 @keyframes pulse{from{transform:scale(.8);opacity:1}to{transform:scale(1.5);opacity:0}}
 .x3d .side{padding:30px;display:flex;flex-direction:column;gap:14px;border-left:1px solid var(--line-d)}

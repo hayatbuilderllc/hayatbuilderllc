@@ -57,13 +57,14 @@
   /* ================= 3D house explorer ================= */
   const vp = $('#x3d-vp'), btn = $('#x3d-load'), side = $('#x3d-side'), list = $('#x3d-list');
   if (!vp) return;
+  // p: where the marker sits. look, th, ph, r: where the camera goes when it is chosen (see house3d.js).
   const HS = [
-    { n: 'New house construction', p: [2, 5.2, 4.1], url: 'services/new-house-construction', d: 'Custom residential construction and the development of new homes, from foundation to finished exterior.' },
-    { n: 'House extensions', p: [3, 3.9, -7.1], url: 'services/extensions', d: 'Expand existing residential and commercial properties with space that ties into the original structure.' },
-    { n: 'Roofing & structure', p: [2, 9.2, 0], url: 'services/new-house-construction', d: 'Framing, roof structure and structural elements are part of our new home and addition work.' },
-    { n: 'Concrete driveways', p: [-5, .3, 9.5], url: 'services/concrete-driveways', d: 'Durable concrete driveways, including stamped and decorative finishes where available.' },
-    { n: 'Sidewalks', p: [3.6, .3, 9], url: 'services/sidewalk-installation', d: 'Safe and functional concrete walkways for residential and commercial properties.' },
-    { n: 'Renovations & additions', p: [-5, 4.1, 3.6], url: 'services/renovations-additions', d: 'Property improvements, structural additions and renovations.' },
+    { n: 'New house construction', p: [-3, 5.1, 2.9], look: [.8, 4.2, 0], th: -.3, ph: 1.4, r: 24, url: 'services/new-house-construction', d: 'Custom residential construction and the development of new homes, from foundation to finished exterior.' },
+    { n: 'House extensions', p: [.3, 3.75, -13.9], look: [.3, 2.6, -11.5], th: Math.PI - .5, ph: 1.25, r: 15, url: 'services/extensions', d: 'Expand existing residential and commercial properties with space that ties into the original structure.' },
+    { n: 'Roofing & structure', p: [4.5, 9.2, 1.6], look: [3, 8.2, 0], th: .5, ph: 1.05, r: 15, url: 'services/new-house-construction', d: 'Framing, roof structure and structural elements are part of our new home and addition work.' },
+    { n: 'Concrete driveways', p: [-7.7, .15, 8.4], look: [-7, 1.4, 5], th: -.25, ph: 1.2, r: 16, url: 'services/concrete-driveways', d: 'Durable concrete driveways, including stamped and decorative finishes where available.' },
+    { n: 'Sidewalks', p: [3.2, .15, 15.3], look: [2.2, 1.6, 9.5], th: .55, ph: 1.2, r: 17, url: 'services/sidewalk-installation', d: 'Safe and functional concrete walkways for residential and commercial properties.' },
+    { n: 'Renovations & additions', p: [-7.35, 5.1, .8], look: [-7.4, 4.3, 0], th: -.45, ph: 1.4, r: 12, url: 'services/renovations-additions', d: 'Property improvements, structural additions and renovations.' },
   ];
   let active = -1, select = () => {};
   const showInfo = i => {
@@ -82,91 +83,9 @@
 
   btn && btn.addEventListener('click', () => {
     btn.disabled = true; btn.firstChild.textContent = 'Loading 3D model… ';
-    load(THREE_SRC).then(start).catch(() => { btn.disabled = false; btn.firstChild.textContent = '3D could not load. Try again '; });
+    Promise.all([load(THREE_SRC), load(vp.dataset.src)])
+      .then(() => window.HBHouse.mount({ T: window.THREE, vp, marks: HS, reduce, onPick: showInfo }))
+      .then(house => { $('.poster', vp).remove(); select = house.select; if (active >= 0) showInfo(active); })
+      .catch(() => { btn.disabled = false; btn.firstChild.textContent = '3D could not load. Try again '; });
   });
-
-  function start() {
-    const T = window.THREE;
-    $('.poster', vp).remove();
-    const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
-    renderer.shadowMap.enabled = true; renderer.shadowMap.type = T.PCFSoftShadowMap;
-    vp.prepend(renderer.domElement);
-    renderer.domElement.setAttribute('aria-label', 'Interactive 3D model of a house. Drag to rotate, use the plus and minus buttons to zoom.');
-    renderer.domElement.setAttribute('role', 'img');
-    const scene = new T.Scene();
-    const cam = new T.PerspectiveCamera(38, 4 / 3, .1, 200);
-    scene.add(new T.HemisphereLight(0xfff8ee, 0x24392f, .75));
-    const sun = new T.DirectionalLight(0xffffff, .95); sun.position.set(14, 22, 16); sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024); Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20 }); scene.add(sun);
-    const M = c => new T.MeshStandardMaterial({ color: c, roughness: .88, metalness: .02 });
-    const mats = { ground: M(0x3d5a48), stone: M(0x8e8a80), wall: M(0xeeece5), roof: M(0x2a2f31), win: new T.MeshStandardMaterial({ color: 0x1b2627, roughness: .25, metalness: .4 }), conc: M(0xb9b6ad), ext: M(0xe3e9df) };
-    const box = (w, h, d, m, x, y, z) => { const o = new T.Mesh(new T.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = o.receiveShadow = true; scene.add(o); return o; };
-    const gable = (w, h, len, m, x, y, z, rotY = 0) => {
-      const s = new T.Shape(); s.moveTo(-w / 2, 0); s.lineTo(w / 2, 0); s.lineTo(0, h); s.lineTo(-w / 2, 0);
-      const g = new T.ExtrudeGeometry(s, { depth: len, bevelEnabled: false }); g.translate(0, 0, -len / 2);
-      const o = new T.Mesh(g, m); o.position.set(x, y, z); o.rotation.y = rotY; o.castShadow = o.receiveShadow = true; scene.add(o); return o;
-    };
-    box(46, .2, 46, mats.ground, 0, -.1, 0);
-    box(15.4, .7, 9.4, mats.stone, -.3, .35, 0);                // foundation / stone base
-    box(9.6, 5.6, 8.6, mats.wall, 2.2, 3.5, 0);                 // main two-story body
-    box(4.8, 3.2, 7.6, mats.wall, -5.2, 2.3, .4);               // garage wing
-    gable(9.4, 3, 10.4, mats.roof, 2.2, 6.3, 0, Math.PI / 2);   // main roof (ridge along z)
-    gable(8.4, 2.4, 5.4, mats.roof, -5.2, 3.9, .4, Math.PI / 2 * 0 + Math.PI / 2);
-    gable(4.6, 2.2, 1.2, mats.wall, 0, 6.3, 4.7);               // front gables
-    gable(4.6, 2.2, 1.2, mats.wall, 4.4, 6.3, 4.7);
-    gable(5.2, 2.5, 1.4, mats.roof, 0, 6.25, 4.75); gable(5.2, 2.5, 1.4, mats.roof, 4.4, 6.25, 4.75);
-    box(5.4, 3.2, 4.2, mats.ext, 3, 2.3, -6.3);                 // rear extension
-    gable(6, 1.8, 4.6, mats.roof, 3, 3.9, -6.3);
-    // windows & doors on the front (z = 4.31)
-    [[-.6, 5.3, 1.6, 1.3], [1, 5.3, 1, 1.3], [3.6, 5.3, 1.2, 1.3], [5.2, 5.3, 1.2, 1.3], [-.6, 2.6, 1.6, 1.6], [4.6, 2.6, 2.4, 1.6], [2.1, 2.3, 1, 2.4]].forEach(([x, y, w, h]) => box(w, h, .1, mats.win, x, y, 4.33));
-    box(3.4, 2.4, .1, mats.win, -5.2, 1.9, 4.23);               // garage door
-    box(.9, .9, .1, mats.win, 0, 7.3, 5.36); box(.9, .9, .1, mats.win, 4.4, 7.3, 5.36);
-    box(4.2, .06, 11, mats.conc, -5.2, .03, 9.6);               // driveway
-    box(1.5, .06, 4.6, mats.conc, 2.1, .03, 6.6);               // front walk
-    box(46, .07, 1.8, mats.conc, 0, .035, 13.4);                // public sidewalk
-    [0, 1, 2].forEach(i => box(2.2 - i * .4, .25, .5, mats.stone, 2.1, .12 + i * .25, 4.9 - i * .45)); // steps
-
-    // hotspots (HTML buttons positioned from 3D points)
-    const pts = HS.map(h => new T.Vector3(...h.p));
-    HS.forEach((h, i) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'hs'; b.textContent = i + 1; b.setAttribute('aria-label', `${i + 1}: ${h.n}`); b.setAttribute('aria-pressed', 'false'); b.onclick = () => showInfo(i); vp.append(b); });
-    const hsEls = $$('.hs', vp);
-
-    // camera orbit, render on demand
-    let th = .65, ph = 1.08, rad = innerWidth < 700 ? 50 : 36, home = rad, tgt = new T.Vector3(0, 3, 1.5), goal = null;
-    const resize = () => { const w = vp.clientWidth, h = vp.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); draw(); };
-    function draw() {
-      cam.position.set(tgt.x + rad * Math.sin(ph) * Math.sin(th), tgt.y + rad * Math.cos(ph), tgt.z + rad * Math.sin(ph) * Math.cos(th));
-      cam.lookAt(tgt); renderer.render(scene, cam);
-      const w = vp.clientWidth, h = vp.clientHeight;
-      pts.forEach((p, i) => { const v = p.clone().project(cam); hsEls[i].style.left = ((v.x + 1) / 2 * w) + 'px'; hsEls[i].style.top = ((1 - v.y) / 2 * h) + 'px'; hsEls[i].style.display = v.z < 1 ? '' : 'none'; });
-    }
-    let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (goal) { th += (goal.th - th) * .12; ph += (goal.ph - ph) * .12; rad += (goal.rad - rad) * .12; if (Math.abs(goal.th - th) + Math.abs(goal.rad - rad) < .01) goal = null; else req(); } draw(); }); };
-    const clamp = () => { ph = Math.min(1.45, Math.max(.35, ph)); rad = Math.min(60, Math.max(16, rad)); };
-    // drag to turn; two fingers to zoom. On touch screens an up or down swipe still scrolls the page (touch-action: pan-y).
-    const pt = new Map(); let gap = 0;
-    const spread = () => { const [a, b] = [...pt.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
-    vp.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pt.set(e.pointerId, { x: e.clientX, y: e.clientY }); vp.setPointerCapture(e.pointerId); goal = null; if (pt.size === 2) gap = spread(); });
-    vp.addEventListener('pointermove', e => {
-      const o = pt.get(e.pointerId); if (!o) return;
-      const n = { x: e.clientX, y: e.clientY }; pt.set(e.pointerId, n);
-      if (pt.size === 2) { const g = spread(); if (g) rad *= gap / g; gap = g; }
-      else { th -= (n.x - o.x) * .008; if (e.pointerType !== 'touch') ph -= (n.y - o.y) * .006; }
-      clamp(); req();
-    });
-    ['pointerup', 'pointercancel'].forEach(t => vp.addEventListener(t, e => pt.delete(e.pointerId)));
-    vp.addEventListener('wheel', e => { e.preventDefault(); rad += e.deltaY * .02; clamp(); req(); }, { passive: false });
-    vp.tabIndex = 0;
-    vp.addEventListener('keydown', e => { const k = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (k) { e.preventDefault(); th += k[0]; ph += k[1]; clamp(); req(); } });
-    const ctl = document.createElement('div'); ctl.className = 'ctl';
-    ctl.innerHTML = '<button type="button" aria-label="Zoom in">+</button><button type="button" aria-label="Zoom out">−</button><button type="button" aria-label="Reset view">⟲</button>';
-    vp.append(ctl);
-    const [zi, zo, rs] = $$('button', ctl);
-    zi.onclick = () => { goal = { th, ph, rad: Math.max(16, rad - 6) }; req(); };
-    zo.onclick = () => { goal = { th, ph, rad: Math.min(60, rad + 6) }; req(); };
-    rs.onclick = () => { goal = { th: .65, ph: 1.08, rad: home }; req(); };
-    select = i => { const p = pts[i]; let a = Math.atan2(p.x - tgt.x, p.z - tgt.z); while (a - th > Math.PI) a -= 2 * Math.PI; while (th - a > Math.PI) a += 2 * Math.PI; goal = { th: a, ph: HS[i].p[1] > 8 ? .7 : 1.1, rad: 30 }; req(); };
-    new ResizeObserver(resize).observe(vp); resize();
-    showInfo(0);
-  }
 })();
