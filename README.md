@@ -10,7 +10,8 @@ process.html, testimonials.html, service-areas.html, blog.html, blog/*.html, con
 free-estimate.html, book-consultation.html, client-login.html, client-dashboard.html,
 admin-portal.html, privacy-policy.html, terms-of-use.html, 404.html
 assets/css/site.css     design system (colours, type, components, motion, reduced-motion)
-assets/js/config.js     public settings: form endpoint, Supabase public keys, analytics IDs, hours, reviews
+assets/js/config.js     public settings: form endpoint, analytics IDs, consultation hours, reviews
+assets/js/hours.js      works out open days and times from config.js; the server uses the same file
 assets/js/main.js       navigation, mega menu, mobile menu, reveals, gallery + lightbox, helper, consent
 assets/css/motion.css  motion + UX layer: page transitions, card spotlight, form polish
 assets/css/phone.css   phone layout (820px and below): first screens, menu bar, cards, forms; not loaded into the desktop layout
@@ -19,15 +20,19 @@ assets/js/home.js       Blueprint-to-Reality (plain JS) + the 3D explorer's mark
 assets/js/house3d.js    the 3D house itself: shapes, textures, light, camera (Three.js); loaded only on request
 assets/js/forms.js      estimate builder, consultation booking, quick contact
 assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
-assets/js/portal.js     client login / dashboard / admin (Supabase when configured)
+assets/js/portal.js     admin panel; client login and dashboard (preview only, not built yet)
 assets/img/             logo and project photos; the -400/-800/-1200 AVIF and WebP files are generated
 assets/fonts/           Manrope and Cormorant Garamond, self-hosted (both SIL Open Font License)
 _build/images.py        makes the small photo versions; run it after adding a JPG to assets/img
 _build/content.py       ALL company facts, services, projects, FAQs, articles (edit here)
 _build/build.py         page templates; run to regenerate every .html, sitemap.xml and robots.txt
-api/enquiries.js        Vercel function: stores forms in Supabase, uploads files, emails via Resend
+api/enquiries.js        checks and saves the website's forms; lists confirmed consultation times
+api/admin-data.js       enquiries and bookings for the signed-in admin panel
+api/backup.js           daily copy of all enquiries to the private Vercel Blob store (cron in vercel.json)
+api/_db.js              connection from these functions to Supabase
 api/admin*.js           admin sign-in, sign-out and the protected /admin page (HTML in api/_admin.html)
-supabase/migrations/    database schema, indexes, row-level security, storage buckets, audit log
+supabase/migrations/    database tables, access rules and the private file bucket
+supabase/functions/     site-api, the Edge Function that is the only way into the database
 vercel.json             clean URLs, caching, security headers, redirects
 ```
 
@@ -61,18 +66,21 @@ Vercel Blob store (`admin/password-production.json`), which replaces it at once 
 Forgotten password: set a strong `ADMIN_PASSWORD`, delete that file in Vercel under Storage, then redeploy.
 Never put an `admin.html` in the site root (`.vercelignore` blocks it as a safeguard).
 
-## Turn on the backend
-1. Create a Supabase project (staging first). Apply `supabase/migrations/*.sql`.
-2. In Vercel env vars set the values from `.env.example` (service-role and Resend keys are server-only).
-3. Remove `/api/enquiries.js` from `.vercelignore` (it is not deployed while unused), and allow the Supabase
-   address and script in the Content-Security-Policy (`write_csp` in `_build/build.py`), then rebuild.
-   Analytics IDs need the same: the policy blocks every outside script until it is allowed there.
-   In `assets/js/config.js` set `formEndpoint: "/api/enquiries"`, `supabaseUrl`, `supabaseAnonKey`.
-4. Create staff users in Supabase Auth and set `profiles.role` to `admin` or `staff`.
-5. Test every form end to end (stored row, company email, customer email) before launch.
+## Backend
+Supabase project `hayat-builder` (`xiqdfcmnftkczchhbknw`, free plan). Forms go browser → `api/enquiries.js` → `site-api` Edge Function → database.
+- The tables have row-level security and no policies, so the public Supabase key opens nothing. `site-api` only answers calls with
+  `SITE_API_KEY` (a Vercel variable). To replace it: add the SHA-256 of a new key to `site_keys`, change it in Vercel, redeploy, delete the old hash.
+- Every row has an `environment`. Preview deployments save and show only `preview` rows, never live ones.
+- WhatsApp opens whether or not saving works. At most 5 requests per visitor in 10 minutes and 300 a day are saved.
+- Photos and plans go from the browser into the private `enquiry-files` bucket through one-time links. The panel opens them with links that last 10 minutes.
+- A consultation time is taken once a booking is set to Confirmed in the panel. The database refuses two confirmed bookings at the same time.
+- The panel shows customer details only after the starting password has been changed.
+- Backups: `backups/production/` in the Vercel Blob store, one file a day, last 14 kept. Photos are not included.
+- After changing `supabase/functions/site-api`, deploy it to Supabase. After changing the Supabase project, update `SUPABASE_URL` in `_build/build.py` and rebuild.
+- Analytics IDs need their address allowed in the Content-Security-Policy (`write_csp` in `_build/build.py`).
 
 ## Honest-by-default behaviour
 - Forms open WhatsApp with the details filled in; the visitor presses send there, so the page never claims delivery. Email and copy are offered as well.
-- Without Supabase, login says the portal is not connected; dashboards show a labelled sample-data preview.
+- The client login says the portal is not connected; its dashboard is a labelled sample-data preview.
 - The "Questions?" helper is pre-written answers, labelled as not AI. No AI key is configured.
-- Analytics load only when an ID is set and the visitor accepts the consent banner; leads are tracked only on a real successful submission.
+- Analytics load only when an ID is set and the visitor accepts the consent banner; leads are tracked only when a request was really saved.

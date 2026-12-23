@@ -20,7 +20,6 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 | 3D explorer | Loads only on click, rotate / zoom / reset, each of the 6 hotspots moves the camera to its part and links to its service page; an up or down swipe on a phone still scrolls the page |
 | Client login without backend | Clear "not connected" message; password reset explains the same |
 | Admin preview | Status filter, search, status change (labelled not saved), Copy CSV |
-| Database migration | Parses as valid PostgreSQL (93 statements) |
 
 ## Lighthouse (mobile emulation, local server)
 | Page | Performance | Accessibility | Best practices | SEO |
@@ -35,7 +34,6 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 \* Only because the test sandbox blocks the GSAP CDN; not expected in production. Scores after fixes; re-run on the real deployment.
 
 ## Not tested (needs credentials or live services)
-- `api/enquiries.js` against real Supabase, Storage and Resend (written, not executed).
-- Real email delivery, database storage, double-booking constraint, login, password recovery, row-level security.
+- Client login and password recovery (the client portal is not built yet).
 - Google Analytics / GTM / Meta Pixel (no IDs supplied).
 - Real-device Safari / iOS testing.

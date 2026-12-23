@@ -50,20 +50,22 @@
 <main id="main">
 <div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
- <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Estimate enquiries &amp; leads</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
+ <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Enquiries</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
  <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
- <div class="demo" data-starting hidden role="status"><b>You are using the starting password.</b> It is easy to guess. Change it before you connect real data. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
- <div class="demo" data-demo><b>No database connected yet.</b> Leads, bookings and projects will appear here once it is connected.</div>
+ <div class="demo" data-starting hidden role="status"><b>Change your password to see your enquiries.</b> You are using the starting password, which is easy to guess. Customer names and phone numbers stay locked until you change it. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
+ <div class="demo" data-demo role="status">Loading your enquiries…</div>
  <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
- <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Estimate enquiries &amp; leads</h2>
-  <div class="panel"><div class="gal-tools"><label class="search"><span class="sr">Search leads</span><input type="search" placeholder="Search name, service, reference" data-lsearch></label><div class="f" style="min-width:220px"><label class="sr" for="lf">Status</label><select id="lf" data-lfilter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
-  <div style="overflow-x:auto"><table class="tbl stack"><thead><tr><th>Reference</th><th>Name</th><th>Service</th><th>Received</th><th>Status</th></tr></thead><tbody data-leads></tbody></table></div><p data-lout class="muted" aria-live="polite"></p></div></section>
- <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Consultation bookings</h2><div class="panel"><h3>No bookings yet</h3><p class="muted">Booking requests will appear here once the database is connected.</p></div></section>
- <section data-panel="projects" style="padding:0" hidden><h2 style="font-size:2.4rem">Projects &amp; progress</h2><div class="panel"><h3>No projects yet</h3><p class="muted">Client projects and their progress will appear here once the database is connected.</p></div></section>
- <section data-panel="content" style="padding:0" hidden><h2 style="font-size:2.4rem">Gallery, testimonials &amp; blog</h2><div class="panel"><h3>Nothing added yet</h3><p class="muted">Photos, testimonials and blog articles will be managed here once the database is connected.</p></div></section>
- <section data-panel="users" style="padding:0" hidden><h2 style="font-size:2.4rem">Clients &amp; roles</h2><div class="panel"><h3>No clients yet</h3><p class="muted">Client and staff accounts will appear here once the database is connected.</p></div></section>
+ <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Enquiries</h2>
+  <div class="panel" data-board="leads"><div class="gal-tools"><label class="search"><span class="sr">Search enquiries</span><input type="search" placeholder="Search name, phone, reference" data-q></label><div class="f" style="min-width:220px"><label class="sr" for="f-leads">Status</label><select id="f-leads" data-filter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
+  <table class="tbl stack"><thead><tr><th>Name</th><th>Service</th><th>Received</th><th>Status</th><th><span class="sr">Open</span></th></tr></thead><tbody data-rows></tbody></table><p data-say class="muted" aria-live="polite"></p></div></section>
+ <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Bookings</h2>
+  <div class="panel" data-board="bookings"><div class="gal-tools"><label class="search"><span class="sr">Search bookings</span><input type="search" placeholder="Search name, phone, reference" data-q></label><div class="f" style="min-width:220px"><label class="sr" for="f-bookings">Status</label><select id="f-bookings" data-filter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
+  <table class="tbl stack"><thead><tr><th>Name</th><th>Type</th><th>Requested time</th><th>Status</th><th><span class="sr">Open</span></th></tr></thead><tbody data-rows></tbody></table><p data-say class="muted" aria-live="polite"></p></div></section>
+ <section data-panel="projects" style="padding:0" hidden><h2 style="font-size:2.4rem">Projects &amp; progress</h2><div class="panel"><h3>No projects yet</h3><p class="muted">This part has not been built yet.</p></div></section>
+ <section data-panel="content" style="padding:0" hidden><h2 style="font-size:2.4rem">Gallery, testimonials &amp; blog</h2><div class="panel"><h3>Nothing added yet</h3><p class="muted">This part has not been built yet.</p></div></section>
+ <section data-panel="users" style="padding:0" hidden><h2 style="font-size:2.4rem">Clients &amp; roles</h2><div class="panel"><h3>No clients yet</h3><p class="muted">This part has not been built yet.</p></div></section>
  <section data-panel="settings" style="padding:0" hidden><h2 style="font-size:2.4rem">Website settings</h2><div class="panel"><h3>Sign-in</h3><p class="muted">Change the password for this admin panel.</p><button class="btn btn-ghost" type="button" data-goto="password">Change password</button></div></section>
  <section data-panel="password" style="padding:0" hidden><h2 style="font-size:2.4rem">Change password</h2><div class="panel">
   <form class="form" method="post" action="/api/admin-password" style="grid-template-columns:1fr;max-width:440px">
@@ -100,6 +102,6 @@
 <script src="assets/js/config.js" defer></script>
 <script src="assets/js/main.js?v=5ae831db" defer></script>
 <script src="assets/js/motion.js?v=da685abe" defer></script>
-<script src="assets/js/portal.js?v=ea5e79fa" defer></script>
+<script src="assets/js/portal.js?v=1bdd7be4" defer></script>
 </body>
 </html>

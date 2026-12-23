@@ -1,13 +1,12 @@
 /* Site configuration. Everything here is safe to be public.
    NEVER put passwords, service-role keys or private API keys in this file. */
 window.HB_CONFIG = {
-  // Where estimate, booking and contact forms are POSTed (multipart/form-data).
-  // Leave empty until a backend is connected: forms then show the reference and let the
-  // visitor send the request by email or WhatsApp instead. Example: "/api/enquiries".
-  formEndpoint: "",
+  // Where the estimate, booking and contact forms are saved. WhatsApp opens either way.
+  // Leave empty to stop saving them and use WhatsApp only.
+  formEndpoint: "/api/enquiries",
 
-  // Supabase (public project URL + anon/publishable key only). Enables client login,
-  // client dashboard and admin dashboard. Leave empty to show the labelled previews.
+  // Client portal only (client login and dashboard), which is not built yet: leave empty.
+  // Enquiries and the admin panel do not use these. They go through the server (api/).
   supabaseUrl: "",
   supabaseAnonKey: "",
 

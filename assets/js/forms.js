@@ -1,11 +1,10 @@
 /* Estimate builder, consultation booking and quick contact.
    Submitting opens WhatsApp to HB_CONFIG.whatsapp with the details already written. The visitor
-   still presses send there, so the page never claims a message was delivered.
-   If HB_CONFIG.formEndpoint is also set, the same request is POSTed there (with retry). */
+   still presses send there, so the page never claims a WhatsApp message was delivered.
+   The same request is also saved through HB_CONFIG.formEndpoint, in the background: if that fails,
+   WhatsApp still works and nothing gets in the visitor's way. */
 (() => {
   const { $, $$, esc, C, R, zipStatus } = window.HB;
-  const TZ = 'America/New_York';
-  const loadedAt = Date.now();
   const MAX_FILES = 5, MAX_MB = 10, TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
   const ref = prefix => {
@@ -15,48 +14,54 @@
   };
   const isEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v);
   const isPhone = v => v.replace(/\D/g, '').length >= 10;
-  const spam = form => { const hp = $('.hp', form); return (hp && hp.value) || (C.formEndpoint && Date.now() - loadedAt < 3000); };
+  const spam = form => $('.hp', form)?.value;
 
-  /* Shared submit: real endpoint with retry, or an honest hand-off. */
-  async function submit({ kind, reference, fields, files = [], out, summary, onSent, retry }) {
-    out.innerHTML = '';
-    const text = `*${kind}*\nRef: ${reference}\n\n${summary}${files.length ? `\n\nI have ${files.length} photo(s) or plan(s) to attach here.` : ''}`;
+  /* Saves the request. keepalive lets it finish even when WhatsApp takes over the screen.
+     Returns 'saved', 'taken' (the time was just booked) or 'failed'; files are how many reached storage. */
+  async function store(kind, reference, fields, files) {
+    const body = JSON.stringify({ kind, reference, ...fields, files: files.map(f => ({ name: f.name, type: f.type, size: f.size })) });
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      try {
+        const r = await fetch(C.formEndpoint, { method: 'POST', body, keepalive: true, headers: { 'content-type': 'application/json' } });
+        if (r.status === 409) return { state: 'taken' };
+        if (r.ok) {
+          const { uploads = [] } = await r.json();
+          const sent = await Promise.all(files.map(async (f, i) => {
+            try { return !!uploads[i] && (await fetch(uploads[i], { method: 'PUT', body: f, headers: { 'content-type': f.type } })).ok; } catch (e) { return false; }
+          }));
+          return { state: 'saved', files: sent.filter(Boolean).length };
+        }
+        if (r.status < 500) break; // refused, so asking again will not help
+      } catch (e) {}
+      if (attempt < 3) await new Promise(ok => setTimeout(ok, attempt * 1200));
+    }
+    return { state: 'failed' };
+  }
+
+  /* Shared submit: opens WhatsApp with the details written, and saves the request at the same time. */
+  async function submit({ kind, reference, fields, files = [], out, summary, onSaved }) {
+    const text = `*${kind}*\nRef: ${reference}\n\n${summary}${files.length ? `\n\nI have ${files.length} photo(s) or plan(s) to share.` : ''}`;
     const wa = `https://wa.me/${C.whatsapp}?text=${encodeURIComponent(text)}`;
+    const saving = C.formEndpoint ? store(kind, reference, fields, files) : null;
     // Must run inside the click, or browsers block the new tab. If it is blocked anyway, use this tab.
-    if (!retry) {
-      window.HB.track('whatsapp_open', { form: kind });
-      const w = window.open(wa, '_blank');
-      if (w) { try { w.opener = null; } catch (e) {} } else if (!C.formEndpoint) location.href = wa;
-    }
-    if (C.formEndpoint) {
-      const fd = new FormData();
-      fd.append('kind', kind); fd.append('reference', reference);
-      Object.entries(fields).forEach(([k, v]) => fd.append(k, v));
-      files.forEach(f => fd.append('files', f, f.name));
-      out.innerHTML = '<div class="status">Sending…</div>';
-      for (let attempt = 1; attempt <= 3; attempt++) {
-        try {
-          const r = await fetch(C.formEndpoint, { method: 'POST', body: fd, headers: { Accept: 'application/json' } });
-          if (!r.ok) throw new Error('HTTP ' + r.status);
-          window.HB.track('generate_lead', { form: kind });
-          onSent && onSent(true);
-          return true;
-        } catch (e) { if (attempt < 3) await new Promise(ok => setTimeout(ok, attempt * 1200)); }
-      }
-      out.innerHTML = `<div class="status bad" role="alert"><b>We couldn't send your request.</b> Your details are still here. <button class="btn btn-dark" type="button" data-retry style="margin-top:10px">Try again</button><p style="margin:10px 0 0">Or call ${'(732) 642-9879'} and quote reference <b>${esc(reference)}</b>.</p></div>`;
-      $('[data-retry]', out).onclick = () => submit({ kind, reference, fields, files, out, summary, onSent, retry: true });
-      return false;
-    }
+    window.HB.track('whatsapp_open', { form: kind });
+    const w = window.open(wa, '_blank');
+    if (w) { try { w.opener = null; } catch (e) {} } else location.href = wa;
     // The visitor has to press send in WhatsApp, so do not claim it was delivered.
     const subject = encodeURIComponent(`${kind} ${reference}`);
     const body = encodeURIComponent(summary + (files.length ? `\n\nI have ${files.length} file(s) to share and will attach them to this email.` : ''));
     out.innerHTML = `<div class="status" role="status"><p><b>One last step: press send in WhatsApp.</b> We opened a chat with Hayat Builder and wrote your details for you. Your reference is <b>${esc(reference)}</b>.</p>
-      ${files.length ? '<p>WhatsApp links cannot carry files, so please attach your photos or plans in the chat.</p>' : ''}
+      <p data-saved>${files.length ? (saving ? 'Uploading your files. Please keep this page open.' : 'WhatsApp links cannot carry files, so please attach your photos or plans in the chat.') : ''}</p>
       <div class="row"><a class="btn btn-wa" href="${wa}" target="_blank" rel="noopener">Open WhatsApp again</a><a class="btn btn-ghost" href="mailto:info@hayatbuilderllc.com?subject=${subject}&body=${body}">Send by email instead</a><button class="btn btn-ghost" type="button" data-copy>Copy details</button></div>
       <p class="muted" style="margin:12px 0 0;font-size:.88rem">No WhatsApp? Call (732) 642-9879.</p></div>`;
     $('[data-copy]', out).onclick = e => navigator.clipboard?.writeText(text).then(() => e.target.textContent = 'Copied', () => e.target.textContent = 'Copy not allowed here');
-    onSent && onSent(false);
-    return false;
+    if (!saving) return;
+    const { state, files: sent } = await saving, note = $('[data-saved]', out);
+    if (state === 'saved') { window.HB.track('generate_lead', { form: kind }); onSaved && onSaved(); }
+    if (!note) return;
+    if (state === 'taken') note.innerHTML = '<b>That time was just taken.</b> Please choose another time, or ask for one in the chat.';
+    else if (state === 'saved') note.textContent = 'Hayat Builder has also received a copy of your request.' + (!files.length ? '' : sent === files.length ? ` Your ${files.length === 1 ? 'file is' : `${files.length} files are`} included.` : ' Some files did not upload, so please attach them in the chat.');
+    else note.textContent = files.length ? 'Your files could not be uploaded, so please attach them in the chat.' : '';
   }
   window.HB.submit = submit;
 
@@ -157,10 +162,8 @@
       wz.querySelector('.nav').hidden = true;
       done.innerHTML = `<h2 class="h3">Request reference</h2><p>Please keep this reference: <span class="ref">${reference}</span></p><div data-out></div>`;
       done.focus();
-      const fields = Object.fromEntries(rows().filter(r => r[0] !== 'Files').map(([k, v]) => [k.toLowerCase().replace(/\W+/g, '_'), v]));
-      await submit({ kind: 'Estimate request', reference, fields, files, out: $('[data-out]', done), summary, onSent: sent => {
-        if (sent) { done.innerHTML = `<h2 class="h3">Thank you, your request has been received.</h2><p>Your reference is <span class="ref">${reference}</span>. Hayat Builder will contact you to discuss your project. A confirmation has been sent to ${esc(val('email'))}.</p><p class="muted">Any estimate is non-binding and subject to a professional assessment.</p><a class="btn btn-dark" href="${R || './'}">Back to home</a>`; try { localStorage.removeItem(KEY); } catch (e) {} }
-      } });
+      const fields = { service: val('service'), property: val('property'), location: val('location'), zip: val('zip'), size: [val('size'), val('area')].filter(Boolean).join(', '), budget: val('budget'), timeline: val('timeline'), details: val('details'), name: val('name'), phone: val('phone'), email: val('email'), consent: true };
+      await submit({ kind: 'Estimate request', reference, fields, files, out: $('[data-out]', done), summary, onSaved: () => { try { localStorage.removeItem(KEY); } catch (e) {} } });
     });
     // tapping a choice moves on by itself; keyboard users still press Next
     wz.addEventListener('click', e => {
@@ -174,35 +177,15 @@
   /* ================= Booking ================= */
   const bk = $('[data-booking]');
   if (bk) {
-    const H = { slotMinutes: 60, leadDays: 1, horizonDays: 60, holidays: [], closedDates: [], ...C.consultationHours };
-    const WEEK = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-    const hoursOn = d => (H.week || {})[WEEK[d.getUTCDay()]];
-    const iso = d => d.toISOString().slice(0, 10);
-    // nth weekday of a month; n = -1 is the last one
-    const nth = (y, m, wd, n) => {
-      if (n < 0) { const end = new Date(Date.UTC(y, m + 1, 0)); return new Date(Date.UTC(y, m, end.getUTCDate() - (end.getUTCDay() - wd + 7) % 7)); }
-      return new Date(Date.UTC(y, m, 1 + (wd - new Date(Date.UTC(y, m, 1)).getUTCDay() + 7) % 7 + (n - 1) * 7));
-    };
-    const on = (m, d) => y => new Date(Date.UTC(y, m - 1, d));
-    const HOLIDAYS = {
-      "New Year's Day": on(1, 1), 'Martin Luther King Jr. Day': y => nth(y, 0, 1, 3), "Presidents' Day": y => nth(y, 1, 1, 3),
-      'Memorial Day': y => nth(y, 4, 1, -1), 'Juneteenth': on(6, 19), 'Independence Day': on(7, 4), 'Labor Day': y => nth(y, 8, 1, 1),
-      'Columbus Day': y => nth(y, 9, 1, 2), 'Veterans Day': on(11, 11), 'Thanksgiving': y => nth(y, 10, 4, 4),
-      'Day after Thanksgiving': y => new Date(+nth(y, 10, 4, 4) + 864e5), 'Christmas Eve': on(12, 24), 'Christmas Day': on(12, 25), "New Year's Eve": on(12, 31),
-    };
-    // reason we are closed on a date, or '' when it is a normal day
-    const closedFor = d => {
-      const day = iso(d), extra = H.closedDates.find(c => day >= c.from && day <= (c.to || c.from));
-      if (extra) return extra.reason || 'unavailable';
-      return H.holidays.find(h => HOLIDAYS[h] && iso(HOLIDAYS[h](d.getUTCFullYear())) === day) || '';
-    };
-    H.holidays.filter(h => !HOLIDAYS[h]).forEach(h => console.warn(`config.js: unknown holiday "${h}"`));
-    // today's date in New York
-    const nyParts = d => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23', minute: 'numeric' }).formatToParts(d).map(p => [p.type, p.value]));
-    const now = nyParts(new Date());
-    const today = new Date(Date.UTC(+now.year, now.month - 1, +now.day));
-    const first = new Date(today); first.setUTCDate(first.getUTCDate() + (H.leadDays || 0));
-    const last = new Date(today); last.setUTCDate(last.getUTCDate() + (H.horizonDays || 60));
+    const { TZ, slotMinutes, hoursOn, closedFor, first, last, slots: slotsOn, open: isOpen, moment } = window.HB_HOURS(C.consultationHours);
+    // Times with a confirmed appointment. Without them the calendar still works: Hayat Builder confirms every time anyway.
+    let taken = [];
+    const isTaken = (d, t) => { const from = +moment(d, t), to = from + slotMinutes * 60e3; return taken.some(([a, b]) => from < b && to > a); };
+    if (C.formEndpoint) fetch(C.formEndpoint).then(r => r.ok ? r.json() : { taken: [] }).then(d => {
+      taken = d.taken.map(x => x.map(v => +new Date(v)));
+      if (picked && slot != null && isTaken(picked, slot)) slot = null;
+      if (taken.length) { drawCal(); drawSlots(); }
+    }).catch(() => {});
     let view = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1)), picked = null, slot = null;
     const fmtDay = d => d.toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
     const fmtTime = m => { const h = Math.floor(m / 60), mm = m % 60; return `${(h % 12) || 12}:${String(mm).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`; };
@@ -216,7 +199,7 @@
       let h = '<span></span>'.repeat(start);
       for (let d = 1; d <= n; d++) {
         const dt = new Date(Date.UTC(y, m, d)), inRange = dt >= first && dt <= last, why = inRange && hoursOn(dt) ? closedFor(dt) : '';
-        const ok = inRange && hoursOn(dt) && !why;
+        const full = isOpen(dt) && slotsOn(dt).every(t => isTaken(dt, t)), ok = isOpen(dt) && !full;
         if (why) shut.push(`${dt.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })} (${why})`);
         h += `<button type="button" data-d="${dt.toISOString().slice(0, 10)}" ${ok ? '' : 'disabled'} aria-pressed="${!!(picked && +picked === +dt)}" aria-label="${fmtDay(dt)}${ok ? '' : esc(why && why !== 'unavailable' ? `, closed: ${why}` : ', unavailable')}">${d}</button>`;
       }
@@ -229,8 +212,7 @@
       if (!picked) { slots.innerHTML = ''; return; }
       $('[data-sel]', bk).textContent = fmtDay(picked);
       let h = '';
-      const [open, close] = hoursOn(picked);
-      for (let t = open * 60; t + H.slotMinutes <= close * 60; t += H.slotMinutes) h += `<button type="button" data-t="${t}" aria-pressed="${slot === t}">${fmtTime(t)} ET</button>`;
+      slotsOn(picked).forEach(t => { const gone = isTaken(picked, t); h += `<button type="button" data-t="${t}" ${gone ? 'disabled' : ''} aria-pressed="${slot === t}">${fmtTime(t)} ET${gone ? ' (booked)' : ''}</button>`; });
       slots.innerHTML = h;
     };
     $$('[data-m]', cal).forEach(b => b.addEventListener('click', () => { view.setUTCMonth(view.getUTCMonth() + +b.dataset.m); drawCal(); if (b.disabled) $('[data-m]:not(:disabled)', cal)?.focus(); }));
@@ -252,11 +234,9 @@
       const reference = ref('HB-BKG');
       const when = `${fmtDay(picked)} at ${fmtTime(slot)} Eastern Time`;
       const f = n => $(`[name=${n}]`, bk).value.trim();
-      const fields = { type: type.value, requested_time: when, date: picked.toISOString().slice(0, 10), minutes: slot, timezone: TZ, name: f('name'), phone: f('phone'), email: f('email'), zip: f('zip'), details: f('details') };
+      const fields = { type: type.value, date: picked.toISOString().slice(0, 10), minutes: slot, consent: true, name: f('name'), phone: f('phone'), email: f('email'), zip: f('zip'), details: f('details') };
       const summary = `Consultation request (time to be confirmed)\nType: ${type.value}\nPreferred time: ${when}\nName: ${fields.name}\nPhone: ${fields.phone}\nEmail: ${fields.email}\nZIP: ${fields.zip || '-'}\nDetails: ${fields.details || '-'}`;
-      await submit({ kind: 'Consultation request', reference, fields, out, summary, onSent: sent => {
-        if (sent) out.innerHTML = `<div class="status" role="status"><b>Request received.</b> Reference <span class="ref">${reference}</span>. You asked for ${esc(when)}. The time is not booked until Hayat Builder confirms it by phone or email.</div>`;
-      } });
+      await submit({ kind: 'Consultation request', reference, fields, out, summary });
     });
   }
 
@@ -273,8 +253,9 @@
     const labels = { name: 'Name', phone: 'Phone', email: 'Email', service: 'Service', location: 'Town', message: 'Project details' };
     const fields = {};
     Object.keys(labels).forEach(n => { const el = $(`[name=${n}]`, qf); if (el) fields[n] = el.value.trim(); });
+    if (consent) fields.consent = true;
     const reference = ref('HB-MSG');
-    const summary = Object.entries(fields).filter(([, v]) => v).map(([k, v]) => `${labels[k]}: ${v}`).join('\n');
-    await submit({ kind: qf.dataset.kind || 'Website enquiry', reference, fields, out, summary, onSent: sent => { if (sent) { out.innerHTML = `<div class="status" role="status"><b>Thank you, your message has been received.</b> Reference ${reference}.</div>`; qf.reset(); } } });
+    const summary = Object.entries(fields).filter(([k, v]) => v && labels[k]).map(([k, v]) => `${labels[k]}: ${v}`).join('\n');
+    await submit({ kind: qf.dataset.kind || 'Website enquiry', reference, fields, out, summary });
   });
 })();
