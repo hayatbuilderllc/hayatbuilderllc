@@ -1,6 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin
+Disallow: /api/
 Disallow: /client-dashboard
 Disallow: /client-login
 

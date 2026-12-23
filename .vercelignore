@@ -1,0 +1,3 @@
+# The admin page is served only by api/admin.js after sign-in.
+# A copy in the site root would be public, so it is never deployed.
+/admin.html
