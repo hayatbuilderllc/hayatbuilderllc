@@ -389,24 +389,15 @@ def faq_block(faqs):
 def faq_schema(faqs):
     return {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in faqs]}
 
-B2R_SVG = '''<svg viewBox="0 0 800 600" role="img" aria-label="Conceptual architectural drawing of a two-story house being built stage by stage">
-<g class="grid">%s</g>
-<g id="b-lines">
- <path class="s" d="M120 500H680M120 470H680V500M120 470V500"/>
- <path class="s" d="M120 470V330H300V470M300 470V230H680V470"/>
- <path class="s" d="M110 335 210 255 310 335M290 235 400 140 510 235M470 235 580 140 690 235"/>
- <path class="s" d="M150 380h120v90H150zM430 360h40v110h-40zM330 270h70v50h-70zM450 270h40v50h-40zM530 270h100v50H530zM330 370h70v55h-70zM510 370h110v55H510zM240 290h40v32h-40z"/>
- <text class="dim" x="120" y="525">FOUNDATION LINE</text><text class="dim" x="560" y="525">GRADE</text>
-</g>
-<g id="b-found"><rect class="conc" x="120" y="470" width="560" height="30"/><rect class="stone" x="120" y="446" width="560" height="24"/></g>
-<g id="b-walls"><rect class="wall" x="120" y="330" width="180" height="116"/><rect class="wall" x="300" y="230" width="380" height="216"/></g>
-<g id="b-roof"><path class="roof" d="M104 338 210 252 316 338 300 338 210 266 120 338z"/><path class="wall" d="M120 334 210 262 300 334z"/><path class="roof" d="M286 238 400 136 514 238H500L400 150 300 238z"/><path class="wall" d="M300 236 400 150 500 236z"/><path class="roof" d="M466 238 580 136 694 238H680L580 150 480 238z"/><path class="wall" d="M480 236 580 150 680 236z"/><rect class="roof" x="296" y="324" width="388" height="10"/></g>
-<g id="b-win"><rect class="win" x="150" y="380" width="120" height="66"/><path d="M150 402h120M150 424h120" stroke="#2c3a3a"/><rect class="win" x="430" y="360" width="40" height="86"/><rect class="win" x="330" y="270" width="70" height="50"/><rect class="win" x="450" y="270" width="40" height="50"/><rect class="win" x="530" y="270" width="100" height="50"/><rect class="win" x="330" y="370" width="70" height="55"/><rect class="win" x="510" y="370" width="110" height="55"/><rect class="win" x="240" y="290" width="40" height="32"/><rect class="win" x="385" y="185" width="30" height="34"/><rect class="win" x="565" y="185" width="30" height="34"/><path class="conc" d="M410 470h80v10h-80zM400 480h100v10H400zM390 490h120v10H390z"/></g>
-<g id="b-site"><path class="conc" d="M150 500h120l70 100H40z"/><path class="conc" d="M400 500h100l10 100H390z" opacity=".8"/></g>
-</svg>'''
-def b2r_grid():
-    g = "".join(f'<path class="g" d="M{x} 0V600"/>' for x in range(0, 801, 40)) + "".join(f'<path class="g" d="M0 {y}H800"/>' for y in range(0, 601, 40))
-    return B2R_SVG % g
+def b2r_layers(R):
+    """The build stages, bottom to top. home.js slides each one over the one before. The pictures share the viewpoint of the last, real photo (pair_b)."""
+    alts = ("Drawing of the front of a two-story house with a garage", "Computer picture: concrete foundation and garage slab", "Computer picture: wooden frame of the walls, floors and roof",
+            "Computer picture: walls, roof and windows closed in, with a scaffold in front", "Computer picture: the finished house with driveway, steps, planters and lawn")
+    layer = lambda cls, im: f'<div class="ly {cls}"><div>{im}</div></div>'
+    size = f'sizes="{SIZES["half"]}"'
+    out = [layer("side" if i == 0 else "up", f'<picture><source type="image/avif" srcset="{variants(f"build-stage-{i+1}", R, "avif")}" {size}><source type="image/webp" srcset="{variants(f"build-stage-{i+1}", R, "webp")}" {size}>'
+           f'<img src="{R}assets/img/build-stage-{i+1}.jpg" alt="{E(t)}" width="1327" height="896" loading="lazy" decoding="async"></picture>') for i, t in enumerate(alts)]
+    return "".join(out) + layer("side photo", pic("pair_b", R))
 
 # ======================= PAGES =======================
 def home(R):
@@ -484,10 +475,9 @@ def home(R):
   <div>
    <div class="stage" id="b2r-stage">
     <span class="tag" id="b2r-tag">Conceptual model</span>
-    {b2r_grid()}
-    <div class="photo">{pic("elevation", R, alt=IMG["elevation"][1])}</div>
+    {b2r_layers(R)}
    </div>
-   <p class="note">The drawing is a conceptual illustration. The final photograph shows a real home completed by Hayat Builder LLC.</p>
+   <p class="note">The drawing and the building stages are concept pictures made on a computer. The last picture is a real photo of a home completed by Hayat Builder LLC.</p>
   </div>
  </div>
 </section>

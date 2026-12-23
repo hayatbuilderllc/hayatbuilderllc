@@ -7,41 +7,40 @@
   /* ================= Blueprint to Reality ================= */
   const sec = $('#blueprint'), stage = $('#b2r-stage');
   if (sec && stage) {
-    const steps = $$('#b2r-steps li'), tag = $('#b2r-tag'), photo = $('.photo', stage);
+    const steps = $$('#b2r-steps li'), tag = $('#b2r-tag'), layers = $$('.ly', stage);
     let cur = -1;
     const setStep = i => {
       if (i === cur) return; cur = i;
       steps.forEach((s, k) => { s.classList.toggle('on', k <= i); s.classList.toggle('cur', k === i); });
       tag.textContent = i >= 5 ? 'Completed Hayat Builder project' : 'Conceptual model';
     };
-    if (reduce || !('IntersectionObserver' in window)) { sec.classList.add('static'); photo.style.opacity = 1; setStep(5); }
+    if (reduce || !('IntersectionObserver' in window)) { sec.classList.add('static'); setStep(5); }
     else {
-      // Each part animates over its own slice [from, to] of the scroll.
-      const parts = [];
-      const add = (sel, from, to, stagger, fn, init) => $$(sel, stage).forEach((el, i, all) => {
-        const len = (to - from) - stagger * (all.length - 1), a = from + stagger * i;
-        init && init(el); parts.push({ a, b: a + len, f: v => fn(el, v), v: -1 });
-      });
-      const grow = (el, v) => { el.style.transform = `scaleY(${v})`; };
-      const base = el => { el.style.transformBox = 'fill-box'; el.style.transformOrigin = '50% 100%'; };
-      const fadeIn = (el, v) => { el.style.opacity = v; };
-      add('#b-lines .s', 0, .24, .03, (el, v) => { el.style.strokeDashoffset = 1 - v; }, el => { el.setAttribute('pathLength', 1); el.style.vectorEffect = 'none'; el.style.strokeDasharray = 1; });
-      add('#b-lines text', .1, .2, 0, fadeIn);
-      add('#b-found rect', .24, .36, .03, grow, base);
-      add('#b-walls rect', .34, .5, .05, grow, base);
-      add('#b-roof > *', .46, .66, .015, (el, v) => { el.style.opacity = v; el.style.transform = `translateY(${(v - 1) * 70}px)`; });
-      add('#b-win > *', .6, .74, .005, fadeIn);
-      add('#b-site > *', .7, .78, 0, fadeIn);
-      add('#b-lines', .72, .8, 0, (el, v) => { el.style.opacity = 1 - v * .75; });
-      parts.push({ a: .8, b: .96, v: -1, f: v => { photo.style.opacity = v ? 1 : 0; photo.style.clipPath = `inset(0 ${100 - v * 100}% 0 0)`; } });
-      const marks = [0, .24, .36, .5, .7, .88];
+      // Each picture slides open over its own slice [from, to] of the scroll. The frame moves one way and the picture
+      // inside moves the other way, so the picture stands still. Only transforms change, which keeps phones smooth.
+      const cuts = innerWidth <= 900 ? [[0, .2], [.28, .39], [.43, .54], [.58, .68], [.72, .82], [.87, .97]] : [[0, .14], [.2, .32], [.36, .49], [.53, .65], [.69, .8], [.85, .97]], marks = cuts.map(([a, b]) => (a + b) / 2); marks[0] = 0;
+      const parts = layers.map((el, i) => ({ el, inner: el.firstElementChild, a: cuts[i][0], b: cuts[i][1], side: el.classList.contains('side'), v: -1, on: null }));
       const render = p => {
-        parts.forEach(o => { const v = Math.min(1, Math.max(0, (p - o.a) / (o.b - o.a))); if (v !== o.v) { o.v = v; o.f(v); } });
+        parts.forEach(o => { o.n = Math.min(1, Math.max(0, (p - o.a) / (o.b - o.a))); });
+        parts.forEach((o, i) => {
+          const on = o.n > 0 && !(parts[i + 1] && parts[i + 1].n === 1 && parts[i + 1].ready); // hidden before its turn and once fully covered
+          if (on !== o.on) { o.on = on; o.el.style.visibility = on ? 'visible' : 'hidden'; }
+          if (!on || o.n === o.v) return;
+          const d = (1 - o.n) * 100; o.v = o.n;
+          o.el.style.transform = o.side ? `translate3d(${-d}%,0,0)` : `translate3d(0,${d}%,0)`;
+          o.inner.style.transform = o.side ? `translate3d(${d}%,0,0)` : `translate3d(0,${-d}%,0)`;
+          o.el.classList.toggle('mv', o.n < 1);
+        });
         let i = 0; marks.forEach((m, k) => { if (p >= m) i = k; }); setStep(i);
       };
+      // fetch and unpack the pictures shortly before the section is reached, not while it is moving
+      const warm = new IntersectionObserver(es => {
+        if (!es[0].isIntersecting) return; warm.disconnect();
+        parts.forEach(o => { const im = o.el.querySelector('img'), done = () => { o.ready = true; render(shown); }; im.loading = 'eager'; im.decode().then(done, () => { if (im.complete && im.naturalWidth) done(); else im.addEventListener('load', done, { once: true }); }); });
+      }, { rootMargin: '120% 0px' });
       let shown = 0, raf = 0, near = false;
       // on phones the drawing starts while the section is still scrolling in, so the frame is never empty
-      const target = () => { const lead = innerWidth <= 900 ? innerHeight * .55 : 0, r = sec.getBoundingClientRect(); return Math.min(1, Math.max(0, (lead - r.top) / Math.max(1, r.height - innerHeight + lead))); };
+      const target = () => { const lead = innerWidth <= 900 ? innerHeight * .45 : 0, r = sec.getBoundingClientRect(); return Math.min(1, Math.max(0, (lead - r.top) / Math.max(1, r.height - innerHeight + lead))); };
       const loop = () => {
         const t = target(); shown += (t - shown) * .16;
         if (Math.abs(t - shown) < .0008) shown = t;
@@ -50,7 +49,7 @@
       const kick = () => { if (near && !raf) raf = requestAnimationFrame(loop); };
       new IntersectionObserver(es => { near = es[0].isIntersecting; if (!near) { shown = target(); render(shown); } kick(); }).observe(sec);
       addEventListener('scroll', kick, { passive: true }); addEventListener('resize', kick);
-      render(0);
+      render(0); warm.observe(sec);
     }
   }
 
