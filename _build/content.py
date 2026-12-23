@@ -38,7 +38,7 @@ IMG = {
 SERVICES = [
     {
         "slug": "new-house-construction", "name": "New House Construction", "icon": "house",
-        "img": "front_wide", "img2": "entry", "card": "finished",
+        "img": "front_wide", "img2": "entry", "card": "finished", "fig": "building", "figcap": "A Hayat Builder home under construction.",
         "short": "Custom residential construction and the development of new homes.",
         "title": "New House Construction in New Jersey | Hayat Builder LLC",
         "desc": "New home construction across New Jersey by Hayat Builder LLC, a licensed and insured general contractor. Request a free estimate.",
@@ -59,7 +59,7 @@ SERVICES = [
     },
     {
         "slug": "extensions", "name": "Extensions", "icon": "extend",
-        "img": "garage_add", "img2": "three_q",
+        "img": "garage_add", "card": "building", "img2": "three_q",
         "short": "Expand existing residential and commercial properties.",
         "title": "Home Extensions in New Jersey | Hayat Builder LLC",
         "desc": "House and building extensions in New Jersey. Add the space you need with Hayat Builder LLC, a licensed and insured general contractor.",
@@ -117,7 +117,7 @@ SERVICES = [
     },
     {
         "slug": "renovations-additions", "name": "Renovations & Additions", "icon": "tools",
-        "card": "building", "img": "three_q", "img2": "elevation",
+        "img": "three_q", "img2": "elevation",
         "short": "Property improvements, structural additions and renovations.",
         "title": "Home Renovations & Additions in New Jersey | Hayat Builder LLC",
         "desc": "Renovations, structural additions and property improvements in New Jersey by Hayat Builder LLC, a licensed and insured general contractor.",
@@ -157,6 +157,8 @@ PROJECTS = [
 ]
 
 GALLERY_TAGS = {
+    "finished": ["Custom Homes", "Concrete Driveways"],
+    "building": ["Custom Homes"],
     "front_wide": ["Custom Homes", "Concrete Driveways"],
     "three_q": ["Custom Homes", "Concrete Driveways"],
     "elevation": ["Custom Homes"],
