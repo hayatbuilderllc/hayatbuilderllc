@@ -446,7 +446,7 @@ def home(R):
   <div class="f"><label for="h-loc">Town in New Jersey</label><input id="h-loc" name="location" autocomplete="address-level2"></div>
   <div class="f full"><label for="h-msg">About your project</label><textarea id="h-msg" name="message" rows="3"></textarea></div>
   <input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">
-  <div class="full"><button class="btn btn-wa" type="submit">{icon("wa", "")}Send on WhatsApp {ar()}</button><p class="hint">We only use your details to reply. See our <a href="{R}privacy-policy.html">Privacy Policy</a>.</p></div>
+  <div class="full"><button class="btn btn-wa" type="submit">{icon("wa", "")}Send on WhatsApp {ar()}</button><p class="hint">We save your details only to reply to you. See our <a href="{R}privacy-policy.html">Privacy Policy</a>.</p></div>
   <div class="full" data-out aria-live="polite"></div>
  </form>
 </div></section>
@@ -765,20 +765,22 @@ def dash_client(R):
 def dash_admin(R):
     return f'''<div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
- <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Estimate enquiries &amp; leads</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
+ <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Enquiries</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
  <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
- <div class="demo" data-starting hidden role="status"><b>You are using the starting password.</b> It is easy to guess. Change it before you connect real data. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
- <div class="demo" data-demo><b>No database connected yet.</b> Leads, bookings and projects will appear here once it is connected.</div>
+ <div class="demo" data-starting hidden role="status"><b>Change your password to see your enquiries.</b> You are using the starting password, which is easy to guess. Customer names and phone numbers stay locked until you change it. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
+ <div class="demo" data-demo role="status">Loading your enquiries…</div>
  <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
- <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Estimate enquiries &amp; leads</h2>
-  <div class="panel"><div class="gal-tools"><label class="search"><span class="sr">Search leads</span><input type="search" placeholder="Search name, service, reference" data-lsearch></label><div class="f" style="min-width:220px"><label class="sr" for="lf">Status</label><select id="lf" data-lfilter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
-  <div style="overflow-x:auto"><table class="tbl stack"><thead><tr><th>Reference</th><th>Name</th><th>Service</th><th>Received</th><th>Status</th></tr></thead><tbody data-leads></tbody></table></div><p data-lout class="muted" aria-live="polite"></p></div></section>
- <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Consultation bookings</h2><div class="panel"><h3>No bookings yet</h3><p class="muted">Booking requests will appear here once the database is connected.</p></div></section>
- <section data-panel="projects" style="padding:0" hidden><h2 style="font-size:2.4rem">Projects &amp; progress</h2><div class="panel"><h3>No projects yet</h3><p class="muted">Client projects and their progress will appear here once the database is connected.</p></div></section>
- <section data-panel="content" style="padding:0" hidden><h2 style="font-size:2.4rem">Gallery, testimonials &amp; blog</h2><div class="panel"><h3>Nothing added yet</h3><p class="muted">Photos, testimonials and blog articles will be managed here once the database is connected.</p></div></section>
- <section data-panel="users" style="padding:0" hidden><h2 style="font-size:2.4rem">Clients &amp; roles</h2><div class="panel"><h3>No clients yet</h3><p class="muted">Client and staff accounts will appear here once the database is connected.</p></div></section>
+ <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Enquiries</h2>
+  <div class="panel" data-board="leads"><div class="gal-tools"><label class="search"><span class="sr">Search enquiries</span><input type="search" placeholder="Search name, phone, reference" data-q></label><div class="f" style="min-width:220px"><label class="sr" for="f-leads">Status</label><select id="f-leads" data-filter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
+  <table class="tbl stack"><thead><tr><th>Name</th><th>Service</th><th>Received</th><th>Status</th><th><span class="sr">Open</span></th></tr></thead><tbody data-rows></tbody></table><p data-say class="muted" aria-live="polite"></p></div></section>
+ <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Bookings</h2>
+  <div class="panel" data-board="bookings"><div class="gal-tools"><label class="search"><span class="sr">Search bookings</span><input type="search" placeholder="Search name, phone, reference" data-q></label><div class="f" style="min-width:220px"><label class="sr" for="f-bookings">Status</label><select id="f-bookings" data-filter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
+  <table class="tbl stack"><thead><tr><th>Name</th><th>Type</th><th>Requested time</th><th>Status</th><th><span class="sr">Open</span></th></tr></thead><tbody data-rows></tbody></table><p data-say class="muted" aria-live="polite"></p></div></section>
+ <section data-panel="projects" style="padding:0" hidden><h2 style="font-size:2.4rem">Projects &amp; progress</h2><div class="panel"><h3>No projects yet</h3><p class="muted">This part has not been built yet.</p></div></section>
+ <section data-panel="content" style="padding:0" hidden><h2 style="font-size:2.4rem">Gallery, testimonials &amp; blog</h2><div class="panel"><h3>Nothing added yet</h3><p class="muted">This part has not been built yet.</p></div></section>
+ <section data-panel="users" style="padding:0" hidden><h2 style="font-size:2.4rem">Clients &amp; roles</h2><div class="panel"><h3>No clients yet</h3><p class="muted">This part has not been built yet.</p></div></section>
  <section data-panel="settings" style="padding:0" hidden><h2 style="font-size:2.4rem">Website settings</h2><div class="panel"><h3>Sign-in</h3><p class="muted">Change the password for this admin panel.</p><button class="btn btn-ghost" type="button" data-goto="password">Change password</button></div></section>
  <section data-panel="password" style="padding:0" hidden><h2 style="font-size:2.4rem">Change password</h2><div class="panel">
   <form class="form" method="post" action="/api/admin-password" style="grid-template-columns:1fr;max-width:440px">
@@ -819,6 +821,8 @@ def notfound(R):
     return f'''<section class="err404 blueprint"><div><p class="n" aria-hidden="true">404</p><h1 style="font-size:clamp(2rem,4vw,3rem)">This page isn't on the plans</h1><p class="lead" style="margin:0 auto 28px;color:rgba(246,242,233,.8)">The page you're looking for has moved or never existed.</p><div class="row" style="justify-content:center"><a class="btn btn-gold" href="{R}index.html">Back to home {ar()}</a><a class="btn btn-line" href="{R}services.html">Our services</a><a class="btn btn-line" href="{R}contact.html">Contact</a></div></div></section>'''
 
 # ======================= BUILD =======================
+SUPABASE_URL = "https://xiqdfcmnftkczchhbknw.supabase.co"
+
 def write_csp():
     """Put the Content-Security-Policy in vercel.json. Only this site's own files and the exact inline scripts
     in the built pages may run, so rebuild after changing any inline script."""
@@ -832,6 +836,7 @@ def write_csp():
         "script-src 'self' " + " ".join(sorted(hashes)),
         "style-src 'self' 'unsafe-inline'",  # the pages use style attributes
         "img-src 'self' data: blob:",
+        f"connect-src 'self' {SUPABASE_URL}",  # photos and plans go straight into private storage
         "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'",
         "upgrade-insecure-requests",
     ])
@@ -854,7 +859,7 @@ def build():
     for p in POSTS: post_page(p)
     page("contact.html", "Contact Hayat Builder LLC | (732) 642-9879", "Call (732) 642-9879 or email info@hayatbuilderllc.com. New Jersey general contractor, licensed & insured.", contact, "contact.html", scripts=("forms.js",), prio=0.9)
     page("free-estimate.html", "Request a Free Estimate | Hayat Builder LLC", "Request a free, no-obligation construction estimate in New Jersey using our step-by-step estimate builder.", estimate, "free-estimate.html", scripts=("nj-places.js", "forms.js"), prio=0.9)
-    page("book-consultation.html", "Book a Consultation | Hayat Builder LLC", "Request a consultation with Hayat Builder LLC. All times in Eastern Time.", booking, "book-consultation.html", scripts=("nj-places.js", "forms.js"), prio=0.8)
+    page("book-consultation.html", "Book a Consultation | Hayat Builder LLC", "Request a consultation with Hayat Builder LLC. All times in Eastern Time.", booking, "book-consultation.html", scripts=("nj-places.js", "hours.js", "forms.js"), prio=0.8)
     page("client-login.html", "Client Login | Hayat Builder LLC", "Sign in to the Hayat Builder client portal.", login, "client-login.html", scripts=("portal.js",), noindex=True, light=True)
     page("client-dashboard.html", "Client Dashboard | Hayat Builder LLC", "Hayat Builder client project dashboard.", dash_client, "client-login.html", scripts=("portal.js",), noindex=True)
     page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js",), noindex=True)

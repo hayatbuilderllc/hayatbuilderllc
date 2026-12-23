@@ -8,6 +8,3 @@
 /*.md
 /push-to-github.sh
 /.env*
-
-# Not in use: forms open WhatsApp. Remove this line only once the database is connected and the endpoint is tested.
-/api/enquiries.js
