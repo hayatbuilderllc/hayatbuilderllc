@@ -162,6 +162,12 @@
         if (sent) { done.innerHTML = `<h2 class="h3">Thank you, your request has been received.</h2><p>Your reference is <span class="ref">${reference}</span>. Hayat Builder will contact you to discuss your project. A confirmation has been sent to ${esc(val('email'))}.</p><p class="muted">Any estimate is non-binding and subject to a professional assessment.</p><a class="btn btn-dark" href="${R || './'}">Back to home</a>`; try { localStorage.removeItem(KEY); } catch (e) {} }
       } });
     });
+    // tapping a choice moves on by itself; keyboard users still press Next
+    wz.addEventListener('click', e => {
+      const o = e.target.closest('.opt input'); if (!o || !e.detail || !matchMedia('(pointer: coarse)').matches) return;
+      const from = i; if ($('.f', steps[i])) return; // this step has more to fill in
+      setTimeout(() => { if (i === from && o.checked) next.click(); }, 320);
+    });
     show(0, true);
   }
 
