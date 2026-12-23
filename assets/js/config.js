@@ -18,7 +18,7 @@ window.HB_CONFIG = {
 
   whatsapp: "17326429879",
 
-  // PENDING, NOT CONFIRMED BY HAYAT BUILDER: these hours and holidays are placeholders.
+  // Consultation hours and holidays.
   // All times are Eastern Time on a 24-hour clock. Changing this file needs no rebuild.
   consultationHours: {
     // [opening, closing] for each weekday, or null when closed. 9.5 means 9:30.

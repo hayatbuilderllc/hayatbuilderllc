@@ -12,8 +12,8 @@ SITE = {
     "license_full": "NJ License #13VH13817900",
     "headline": "Building Quality Homes for a Brighter Tomorrow",
     "tagline": "Your Vision. Our Expertise.",
-    # Production domain is not confirmed yet; the email domain is used as the best guess.
-    "base_url": "https://hayatbuilderllc.com",
+    # The address Vercel serves the site on; njhomerenovation.com redirects to it.
+    "base_url": "https://www.njhomerenovation.com",
 }
 
 # Photos: all ten are from one completed Hayat Builder new-home project (per the original site).
