@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Generates the Hayat Builder static site from content.py.
 Run:  python3 _build/build.py   (from the site root). Output: the .html files beside _build/."""
-import datetime, glob, hashlib, html, json, os, re
+import base64, datetime, glob, hashlib, html, json, os, re
 from content import SITE, IMG, SERVICES, PROJECTS, GALLERY_TAGS, CATEGORIES, WHY, PROCESS, POSTS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -800,6 +800,27 @@ def notfound(R):
     return f'''<section class="err404 blueprint"><div><p class="n" aria-hidden="true">404</p><h1 style="font-size:clamp(2rem,4vw,3rem)">This page isn't on the plans</h1><p class="lead" style="margin:0 auto 28px;color:rgba(246,242,233,.8)">The page you're looking for has moved or never existed.</p><div class="row" style="justify-content:center"><a class="btn btn-gold" href="{R}index.html">Back to home {ar()}</a><a class="btn btn-line" href="{R}services.html">Our services</a><a class="btn btn-line" href="{R}contact.html">Contact</a></div></div></section>'''
 
 # ======================= BUILD =======================
+def write_csp():
+    """Put the Content-Security-Policy in vercel.json. Only this site's own files and the exact inline scripts
+    in the built pages may run, so rebuild after changing any inline script."""
+    hashes = set()
+    for f in glob.glob(os.path.join(ROOT, "**/*.html"), recursive=True):
+        for attrs, code in re.findall(r"<script([^>]*)>(.*?)</script>", open(f).read(), re.S):
+            if "src=" not in attrs and "ld+json" not in attrs:
+                hashes.add("'sha256-" + base64.b64encode(hashlib.sha256(code.encode()).digest()).decode() + "'")
+    csp = "; ".join([
+        "default-src 'self'",
+        "script-src 'self' " + " ".join(sorted(hashes)),
+        "style-src 'self' 'unsafe-inline'",  # the pages use style attributes
+        "img-src 'self' data: blob:",
+        "object-src 'none'", "base-uri 'none'", "form-action 'self'", "frame-ancestors 'self'",
+        "upgrade-insecure-requests",
+    ])
+    path = os.path.join(ROOT, "vercel.json")
+    doc, n = re.subn(r'("key": "Content-Security-Policy", "value": )"[^"]*"', lambda m: m[1] + json.dumps(csp), open(path).read())
+    assert n == 1, "vercel.json needs exactly one Content-Security-Policy header"
+    open(path, "w").write(doc)
+
 def build():
     page("index.html", "Hayat Builder LLC | General Contractor in New Jersey", "New Jersey general contractor for new house construction, extensions, concrete driveways, sidewalks and renovations. Licensed & insured, NJ #13VH13817900. Free estimates.", home, "index.html", scripts=("home.js", "forms.js"), prio=1.0)
     page("about.html", "About Hayat Builder LLC | New Jersey General Contractor", "Hayat Builder LLC is a licensed and insured New Jersey general contractor focused on quality craftsmanship, clear communication and attention to detail.", about, "about.html", prio=0.8)
@@ -829,6 +850,7 @@ def build():
     sm = "".join(f'<url><loc>{SITE["base_url"]}/{"" if p=="index.html" else p.replace(".html","")}</loc><priority>{pr:.1f}</priority></url>' for p, pr in PAGES)
     open(os.path.join(ROOT, "sitemap.xml"), "w").write(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>\n')
     open(os.path.join(ROOT, "robots.txt"), "w").write(f'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /client-dashboard\nDisallow: /client-login\n\nSitemap: {SITE["base_url"]}/sitemap.xml\n')
+    write_csp()
     print("built", len(PAGES), "indexed pages")
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 (() => {
   const { $, $$, reduce, R } = window.HB || { $: s => document.querySelector(s), $$: s => [...document.querySelectorAll(s)] };
   const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = no; document.head.append(s); });
-  const THREE_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';
+  const THREE_SRC = R + 'assets/js/vendor/three-r128.min.js'; // self-hosted, so the page runs no third-party code
 
   /* ================= Blueprint to Reality ================= */
   const sec = $('#blueprint'), stage = $('#b2r-stage');

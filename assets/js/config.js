@@ -12,6 +12,7 @@ window.HB_CONFIG = {
   supabaseAnonKey: "",
 
   // Analytics: only loaded after the visitor accepts the consent banner.
+  // The security policy blocks outside scripts, so also allow them in write_csp (_build/build.py) and rebuild.
   gaId: "",          // e.g. "G-XXXXXXX"
   gtmId: "",         // e.g. "GTM-XXXXXX"
   metaPixelId: "",   // only if authorised by Hayat Builder
