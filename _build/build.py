@@ -422,7 +422,8 @@ def home(R):
 </div></section>
 
 <section class="dark"><div class="wrap">
- <div class="head center rv"><p class="kicker">Our construction process</p><h2>From Vision to <em>Reality</em></h2><p class="lead">A clear, straightforward process designed to help you move forward with confidence.</p></div>
+ <div class="split onsite"><div class="rv"><p class="kicker">Our construction process</p><h2>From Vision to <em>Reality</em></h2><p class="lead">A clear, straightforward process designed to help you move forward with confidence.</p></div>
+  <figure class="frame wide clip">{pic("building", R)}<figcaption>On site: a Hayat Builder home under construction.</figcaption></figure></div>
  {process_block(R).split('<div class="housebar"')[0]}
 </div></section>
 
@@ -498,7 +499,7 @@ def service_page(s):
 <section class="on-light"><div class="wrap split">
  <div class="rv"><p class="kicker">{E(s["name"])}</p><h2>{E(s["short"])}</h2>{paras}<ul class="ticks">{ben}</ul>
   <div class="row"><a class="btn btn-dark" href="{R}free-estimate.html?service={s["slug"]}">Get a Free Estimate {ar()}</a><a class="link" href="{R}book-consultation.html">Book a consultation {ar()}</a></div></div>
- <figure class="frame clip">{pic(s["img2"], R)}<figcaption>From a completed Hayat Builder project.</figcaption></figure>
+ <figure class="frame clip{" wide" if "fig" in s else ""}">{pic(s.get("fig", s["img2"]), R)}<figcaption>{E(s.get("figcap", "From a completed Hayat Builder project."))}</figcaption></figure>
 </div></section>
 {proj}
 <section class="on-light"><div class="wrap split" style="align-items:start">

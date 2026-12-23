@@ -232,6 +232,7 @@ a:hover .ic.draw *,.svc:hover .ic *{animation:redraw 1.2s var(--ease)}
 .frame img{width:100%;aspect-ratio:4/5;object-fit:cover}
 .frame.wide img{aspect-ratio:3/2}
 .frame::before{content:"";position:absolute;inset:-14px 14px 14px -14px;border:1px solid var(--gold);z-index:-1}
+.frame:has(figcaption)::before{bottom:46px}
 .frame figcaption{font-size:.82rem;color:var(--muted);margin-top:10px}
 .dark .frame figcaption{color:rgba(246,242,233,.7)}
 .ticks{list-style:none;padding:0;margin:24px 0;display:grid;gap:10px}
@@ -616,6 +617,8 @@ a:hover .ic.draw *,.svc:hover .ic *{animation:redraw 1.2s var(--ease)}
 @media (max-width:900px){.quote .ways{display:none}.quote .split{gap:26px}}
 @media (max-width:820px){.hdr.solid{backdrop-filter:none}section{padding:72px 0}.btn{min-height:52px}}
 @media (max-width:480px){.hero .row .btn,.phero .row .btn,.cta-band .btn,.split .row .btn{width:100%}}
+
+.onsite{margin-bottom:clamp(40px,6vw,72px)}
 
 /* first-visit loader */
 .loader{position:fixed;inset:0;z-index:300;display:none;place-items:center;background-color:var(--forest-3);color:var(--ivory)}
