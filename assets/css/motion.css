@@ -62,20 +62,4 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--gold);bo
   opacity:0;translate:-50% 14px;transition:opacity .3s,translate .4s var(--ease);pointer-events:none}
 .toast.show{opacity:1;translate:-50% 0}
 
-/* mobile action bar */
-.mbar{display:none}
-@media (max-width:820px){
-  .mbar{display:grid;grid-template-columns:1fr 1.25fr 1.5fr;gap:8px;position:fixed;left:0;right:0;bottom:0;z-index:55;padding:10px 12px calc(10px + env(safe-area-inset-bottom));
-    background:rgba(6,26,20,.97);border-top:1px solid rgba(213,173,98,.4);transform:translateY(110%);visibility:hidden;transition:transform .45s var(--ease),visibility 0s .45s}
-  .mbar.show{transform:none;visibility:visible;transition:transform .45s var(--ease)}
-  .mbar a{display:flex;align-items:center;justify-content:center;gap:7px;min-height:48px;border-radius:3px;font-weight:700;font-size:.88rem;text-decoration:none;white-space:nowrap;transition:scale .2s}
-  .mbar svg{width:19px;height:19px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
-  .mbar .c{border:1px solid var(--gold);color:var(--gold)}
-  .mbar .w{background:#0B6B43;color:#fff}
-  .mbar .e{background:var(--gold);color:var(--forest-3)}
-  .helper-btn{transition:transform .4s var(--ease),opacity .3s,visibility 0s}
-  .mbar-on .helper-btn{bottom:calc(82px + env(safe-area-inset-bottom))}
-  .totop{display:none}
-  /* never cover a form with floating buttons */
-  .form-on .helper-btn,.has-bar:not(.mbar-on) .helper-btn{opacity:0;visibility:hidden;pointer-events:none}
-}
+.mbar{display:none} /* phone action bar: see phone.css */
