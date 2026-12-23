@@ -60,7 +60,10 @@ Never put an `admin.html` in the site root (`.vercelignore` blocks it as a safeg
 ## Turn on the backend
 1. Create a Supabase project (staging first). Apply `supabase/migrations/*.sql`.
 2. In Vercel env vars set the values from `.env.example` (service-role and Resend keys are server-only).
-3. In `assets/js/config.js` set `formEndpoint: "/api/enquiries"`, `supabaseUrl`, `supabaseAnonKey`.
+3. Remove `/api/enquiries.js` from `.vercelignore` (it is not deployed while unused), and allow the Supabase
+   address and script in the Content-Security-Policy (`write_csp` in `_build/build.py`), then rebuild.
+   Analytics IDs need the same: the policy blocks every outside script until it is allowed there.
+   In `assets/js/config.js` set `formEndpoint: "/api/enquiries"`, `supabaseUrl`, `supabaseAnonKey`.
 4. Create staff users in Supabase Auth and set `profiles.role` to `admin` or `staff`.
 5. Test every form end to end (stored row, company email, customer email) before launch.
 

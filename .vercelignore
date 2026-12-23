@@ -1,3 +1,13 @@
 # The admin page is served only by api/admin.js after sign-in.
 # A copy in the site root would be public, so it is never deployed.
 /admin.html
+
+# Source and notes that visitors do not need. Anything not listed here is public on the live site.
+/_build
+/supabase
+/*.md
+/push-to-github.sh
+/.env*
+
+# Not in use: forms open WhatsApp. Remove this line only once the database is connected and the endpoint is tested.
+/api/enquiries.js
