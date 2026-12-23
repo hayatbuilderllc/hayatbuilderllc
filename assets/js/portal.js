@@ -27,7 +27,7 @@
         const c = await client(); const { error } = await c.auth.signInWithPassword({ email, password: pass });
         if (error) throw error;
         const { data: prof } = await c.from('profiles').select('role').single();
-        location.href = R + (prof && ['admin', 'staff'].includes(prof.role) ? 'admin.html' : 'client-dashboard.html');
+        location.href = R + (prof && ['admin', 'staff'].includes(prof.role) ? 'admin' : 'client-dashboard');
       } catch (err) { out.innerHTML = '<div class="status bad" role="alert">That email and password combination did not work. Check them and try again, or reset your password.</div>'; }
     });
     $('[data-reset]').addEventListener('click', async () => {
@@ -42,11 +42,11 @@
   /* ---------- client dashboard ---------- */
   const portal = $('[data-portal]');
   if (portal) {
-    $('[data-signout]').addEventListener('click', async () => { if (live) { const c = await client(); await c.auth.signOut(); } location.href = R + 'client-login.html'; });
+    $('[data-signout]').addEventListener('click', async () => { if (live) { const c = await client(); await c.auth.signOut(); } location.href = R + 'client-login'; });
     $$('[data-demo-form]').forEach(f => f.addEventListener('submit', e => { e.preventDefault(); $('[data-out]', f).innerHTML = '<div class="status bad">This is a preview. Messages are not sent.</div>'; }));
     if (live) (async () => {
       const c = await client(); const { data: { session } } = await c.auth.getSession();
-      if (!session) { location.href = R + 'client-login.html'; return; }
+      if (!session) { location.href = R + 'client-login'; return; }
       $('[data-demo]').hidden = true;
       // RLS returns only projects this client is a member of.
       const { data: prof } = await c.from('profiles').select('full_name').single();
@@ -95,7 +95,7 @@
     });
     if (live) (async () => {
       const c = await client(); const { data: { session } } = await c.auth.getSession();
-      if (!session) { location.href = R + 'client-login.html'; return; }
+      if (!session) { location.href = R + 'client-login'; return; }
       const { data, error } = await c.from('estimate_requests').select('reference,name,service,created_at,status').order('created_at', { ascending: false }).limit(500);
       if (error) { lout.textContent = 'You do not have access to leads.'; return; }
       $('[data-demo]').hidden = true;
