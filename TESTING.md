@@ -10,8 +10,8 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 | Internal links (27 unique targets) | All return 200 |
 | One H1 per page | Yes (admin hidden panels use H2) |
 | Estimate builder, 10 steps | Required choices, ZIP format, non-NJ ZIP warning, min-length details, email/phone validation, consent, review summary, reference number, service pre-filled from `?service=` |
-| Estimate / contact with a form endpoint (mock server) | POST sent; first attempt failed (500) and automatic retry succeeded; success message shown; `generate_lead` event fired only after success |
-| Forms without an endpoint | Show "not sent yet" with reference, email, WhatsApp and copy options; no lead event |
+| Saving a request (23 December 2026, real functions, in-memory database) | Contact, home, estimate and booking forms open WhatsApp and save; a file upload is confirmed; with the database down WhatsApp still opens and nothing false is claimed; `generate_lead` fires only after a save |
+| Server checks | Unknown ZIP, short phone, missing consent, wrong file type, Sunday, Christmas, today, 5 PM and off-hour times are refused |
 | Booking | Calendar limits days to configured hours and horizon, Eastern Time labels, validation, request hand-off |
 | Gallery | Category filter, empty-category state, search, lightbox open / arrow keys / Escape / swipe |
 | Mega menu | Opens on click and hover, closes on Escape and outside click |
@@ -19,7 +19,7 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 | Blueprint-to-Reality | Scrubs forward and back with scroll, ends on a real project photo labelled as such; static fallback for reduced motion |
 | 3D explorer | Loads only on click, rotate / zoom / reset, each of the 6 hotspots moves the camera to its part and links to its service page; an up or down swipe on a phone still scrolls the page |
 | Client login without backend | Clear "not connected" message; password reset explains the same |
-| Admin preview | Status filter, search, status change (labelled not saved), Copy CSV |
+| Admin panel | Locked with the starting password and when signed out; search, status, notes, files, delete, Copy CSV; a second confirmed booking at the same time is refused and the time shows as booked on the calendar |
 
 ## Lighthouse (mobile emulation, local server)
 | Page | Performance | Accessibility | Best practices | SEO |
