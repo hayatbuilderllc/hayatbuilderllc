@@ -46,12 +46,13 @@
   if (burger && mnav) {
     const close = $('.close', mnav);
     const set = open => {
-      mnav.classList.toggle('open', open); burger.setAttribute('aria-expanded', open);
+      if (open) mnav.classList.add('seen'); mnav.classList.toggle('open', open); burger.setAttribute('aria-expanded', open);
       document.body.classList.toggle('lock', open);
       if (open) setTimeout(() => close.focus(), 50); else burger.focus();
     };
     burger.addEventListener('click', () => set(true));
     close.addEventListener('click', () => set(false));
+    mnav.addEventListener('click', e => { if (e.target.closest('a')) set(false); }); // also covers links to the page you are on
     mnav.addEventListener('keydown', e => {
       if (e.key === 'Escape') set(false);
       if (e.key !== 'Tab') return;
@@ -95,6 +96,8 @@
         const ok = (f === 'all' || it.dataset.tags.split('|').includes(f)) && (!q || it.dataset.cap.toLowerCase().includes(q));
         it.classList.toggle('hide', !ok); if (ok) n++;
       });
+      // phone grid: a wide photo, then two pairs; a photo left on its own is wide too
+      items.filter(it => !it.classList.contains('hide')).forEach((it, i) => it.classList.toggle('wide', i % 5 === 0 || (i === n - 1 && i % 5 % 2 === 1)));
       if (empty) empty.hidden = n > 0;
       if (count) count.textContent = `${n} photo${n === 1 ? '' : 's'} shown`;
     };

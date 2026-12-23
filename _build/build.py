@@ -120,8 +120,9 @@ def header(R, cur, light=False):
             ac = ' aria-current="page"' if cur == href else ''
             links.append(f'<a href="{R}{href}"{ac}>{name}</a>')
     mega = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s["img"], R, alt="", size="thumb")}<b>{E(s["name"])}</b><small>{E(s["short"])}</small></a>' for s in SERVICES)
-    mob_svc = "".join(f'<a href="{R}services/{s["slug"]}.html">{E(s["name"])}</a>' for s in SERVICES)
-    mob = "".join(f'<a href="{R}{h}"{" aria-current=page" if cur==h else ""}>{n}</a>' if n != "Services" else f'<details><summary>Services</summary><a href="{R}services.html">All services</a>{mob_svc}</details>' for n, h in NAV)
+    tiles = "".join(f'<a href="{R}services/{s["slug"]}.html">{pic(s.get("card", s["img"]), R, alt="", size="thumb")}<b>{E(s["name"])}</b></a>' for s in SERVICES)
+    more = [("Service Areas", "service-areas.html"), ("Blog & Insights", "blog.html"), ("Book a Consultation", "book-consultation.html")]
+    mob = "".join(f'<a href="{R}{h}"{" aria-current=page" if cur == h or (n == "Services" and cur == "services") else ""}>{E(n)}</a>' for n, h in NAV + more)
     return f'''<a class="skip" href="#main">Skip to content</a>
 <div class="progress" aria-hidden="true"></div>
 <header class="hdr{' light' if light else ''}" id="hdr">
@@ -140,9 +141,13 @@ def header(R, cur, light=False):
  </div>
 </header>
 <div class="mnav" id="mnav" role="dialog" aria-modal="true" aria-label="Menu">
- <div class="top"><a class="brand" href="{R}index.html"><img src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="48" height="48"></a><button class="close" type="button" aria-label="Close menu">×</button></div>
- <nav aria-label="Mobile">{mob}</nav>
- <div class="foot"><a class="btn btn-gold" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="tel:{SITE["tel"]}" data-track="phone_click">Call {SITE["phone"]}</a></div>
+ <div class="top"><a class="brand" href="{R}index.html"><img src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="48" height="48"><span>Hayat Builder<small>General Contractor · NJ</small></span></a><button class="close" type="button" aria-label="Close menu">×</button></div>
+ <div class="mid">
+  <p class="fh">What do you want to build?</p>
+  <div class="tiles">{tiles}</div>
+  <nav aria-label="Mobile">{mob}</nav>
+ </div>
+ <div class="foot"><a class="btn btn-line" href="tel:{SITE["tel"]}" data-track="phone_click">{icon("phone", "")}Call us</a><a class="btn btn-gold" href="{R}free-estimate.html">Free Estimate {ar()}</a></div>
 </div>'''
 
 def footer(R):
@@ -220,6 +225,7 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
 <link rel="preload" href="{R}assets/fonts/cormorant-600.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{R}assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="{R}assets/css/site.css">
 <link rel="stylesheet" href="{R}assets/css/motion.css">
+<link rel="stylesheet" href="{R}assets/css/phone.css" media="(max-width: 820px)">
 <script>document.documentElement.classList.replace('no-js','js');window.HB_ROOT='{R}';{'' if noindex else LOADER_HEAD}</script>
 <script type="speculationrules">{SPECULATION}</script>
 {ld}
@@ -243,10 +249,11 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
     if not noindex:
         PAGES.append((path, prio))
 
-def phero(R, kicker, h1, lead, crumbs, img=None):
+def phero(R, kicker, h1, lead, crumbs, img=None, phone=None, short=False):
+    """img: photo at every size. phone: photo on phones only. short: compact on phones, for pages where the form matters most."""
     cr = "".join(f'<li><a href="{R}{u}">{E(n)}</a></li>' for n, u in crumbs[:-1]) + f'<li aria-current="page">{E(crumbs[-1][0])}</li>'
-    media = f'<div class="media">{pic(img, R, loading="eager", alt="", prio=True, size="full")}</div>' if img else ''
-    cls = "phero img" if img else "phero blueprint"
+    media = f'<div class="media">{pic(img, R, loading="eager", alt="", prio=True, size="full")}</div>' if img else f'<div class="media ph">{pic(phone, R, alt="", size="full")}</div>' if phone else ''
+    cls = "phero img" if img else "phero blueprint" + (" has-ph" if phone else "") + (" short" if short else "")
     return f'''<section class="{cls}">{media}<div class="wrap">
 <ol class="crumbs" aria-label="Breadcrumb">{cr}</ol>
 <p class="kicker fade-in">{E(kicker)}</p><h1 class="fade-in d1">{h1}</h1><p class="lead fade-in d2">{lead}</p></div></section>'''
@@ -473,13 +480,13 @@ def about(R):
  {why_grid()}
 </div></section>
 <section class="dark blueprint"><div class="wrap split">
- <div class="rv"><p class="kicker">Licensing</p><h2>Licensed &amp; insured</h2><p class="lead">Hayat Builder LLC is licensed and insured, and displays {SITE["license_full"]}.</p><p>We serve residential and commercial clients throughout New Jersey.</p></div>
- <div class="rv"><div class="empty"><h3>Meet the team</h3><p>Team photographs will be added here once supplied by Hayat Builder.</p><a class="btn btn-gold" href="{R}contact.html">Contact us {ar()}</a></div></div>
+ <div class="rv"><p class="kicker">Licensing</p><h2>Licensed &amp; insured</h2><p class="lead">Hayat Builder LLC is licensed and insured, and displays {SITE["license_full"]}.</p><p>We serve residential and commercial clients throughout New Jersey.</p><div class="row"><a class="btn btn-gold" href="{R}contact.html">Contact us {ar()}</a></div></div>
+ <figure class="frame wide clip">{pic("building", R)}<figcaption>Our builders at work on a Hayat Builder home.</figcaption></figure>
 </div></section>
 {cta_band(R)}'''
 
 def services_index(R):
-    return phero(R, "Services", "Comprehensive Construction <em>Services</em>", "Residential and commercial construction across New Jersey, from new homes and extensions to concrete driveways, sidewalks and renovations.", [("Home", "index.html"), ("Services", "services.html")]) + f'''
+    return phero(R, "Services", "Comprehensive Construction <em>Services</em>", "Residential and commercial construction across New Jersey, from new homes and extensions to concrete driveways, sidewalks and renovations.", [("Home", "index.html"), ("Services", "services.html")], phone="finished") + f'''
 <section class="ivory grain"><div class="wrap">{svc_cards(R)}</div></section>
 <section class="on-light"><div class="wrap"><div class="head rv"><p class="kicker">How we work</p><h2>From Vision to <em>Reality</em></h2></div>{process_block(R, True)}</div></section>
 {cta_band(R)}'''
@@ -506,7 +513,7 @@ def service_page(s):
  <div class="rv"><p class="kicker">FAQ</p><h2>Frequently asked questions</h2><p class="muted">Service area: New Jersey. <a href="{R}service-areas.html">Check your location</a>.</p></div>
  <div class="rv">{faq_block(s["faqs"])}</div>
 </div></section>
-<section class="sage"><div class="wrap"><div class="head rv"><p class="kicker">More services</p><h2>Explore other services</h2></div><div class="pcards">{rel}</div></div></section>
+<section class="sage"><div class="wrap"><div class="head rv"><p class="kicker">More services</p><h2>Explore other services</h2></div><div class="pcards swipe">{rel}</div></div></section>
 {cta_band(R, "Request a free estimate for " + E(s["name"].lower()), href="free-estimate.html?service=" + s["slug"])}'''
     page(f'services/{s["slug"]}.html', s["title"], s["desc"], body, "services",
          schema=[faq_schema(s["faqs"]), crumbs_schema([("Home", ""), ("Services", "services"), (s["name"], "services/" + s["slug"])]),
@@ -559,9 +566,9 @@ def process(R):
     steps = "".join(f'''<div class="split{' rev' if i%2 else ''}" style="margin-bottom:clamp(48px,7vw,96px)">
 <div class="rv"><p class="kicker">Stage {i+1}</p>{icon(ic)}<h2 style="margin-top:14px">{E(t)}</h2><p class="lead">{E(d)}</p></div>
 <figure class="frame wide clip">{pic(k, R, alt=IMG[k][1])}</figure></div>''' for i, ((ic, t, d), k) in enumerate(zip(PROCESS, ["entry", "elevation", "building", "finished"])))
-    return phero(R, "Our construction process", "From Vision to <em>Reality</em>", "A clear, straightforward four-stage process designed to help you move forward with confidence.", [("Home", "index.html"), ("Our Process", "process.html")]) + f'''
-<section class="dark"><div class="wrap">{process_block(R)}</div></section>
-<section class="on-light"><div class="wrap">{steps}</div></section>
+    return phero(R, "Our construction process", "From Vision to <em>Reality</em>", "A clear, straightforward four-stage process designed to help you move forward with confidence.", [("Home", "index.html"), ("Our Process", "process.html")], phone="building") + f'''
+<section class="dark proc-sum"><div class="wrap">{process_block(R)}</div></section>
+<section class="on-light stages"><div class="wrap">{steps}</div></section>
 {cta_band(R, "Start with a free consultation", btn="Book a Consultation", href="book-consultation.html")}'''
 
 def testimonials(R):
@@ -576,7 +583,7 @@ def testimonials(R):
 {cta_band(R)}'''
 
 def areas(R):
-    return phero(R, "Service areas", "Serving <em>New Jersey</em>", "Hayat Builder LLC provides residential and commercial construction services in New Jersey.", [("Home", "index.html"), ("Service Areas", "service-areas.html")]) + f'''
+    return phero(R, "Service areas", "Serving <em>New Jersey</em>", "Hayat Builder LLC provides residential and commercial construction services in New Jersey.", [("Home", "index.html"), ("Service Areas", "service-areas.html")], phone="three_q") + f'''
 <section class="sage"><div class="wrap njmap">
  <div class="rv"><p class="kicker">Check your location</p><h2>Do you serve my area?</h2>
   <p class="lead">Enter your town or ZIP code. We check it against every New Jersey municipality and ZIP code; the team confirms availability for your exact location when you request an estimate.</p>
@@ -591,7 +598,7 @@ def areas(R):
 
 def blog(R):
     cards = "".join(f'<a class="post rv" href="{R}blog/{p["slug"]}.html"><span class="meta">{E(p["cat"])}</span><h3>{E(p["title"])}</h3><p>{E(p["desc"])}</p><span class="link">Read article {ar()}</span></a>' for p in POSTS)
-    return phero(R, "Blog & insights", "Insights for <em>homeowners</em>", "Practical guidance on planning construction projects in New Jersey.", [("Home", "index.html"), ("Blog & Insights", "blog.html")]) + f'<section class="on-light"><div class="wrap"><div class="posts">{cards}</div></div></section>{cta_band(R)}'
+    return phero(R, "Blog & insights", "Insights for <em>homeowners</em>", "Practical guidance on planning construction projects in New Jersey.", [("Home", "index.html"), ("Blog & Insights", "blog.html")], phone="drive_garage") + f'<section class="on-light"><div class="wrap"><div class="posts">{cards}</div></div></section>{cta_band(R)}'
 
 def post_page(p):
     def body(R):
@@ -607,7 +614,7 @@ def post_page(p):
          schema=[{"@context": "https://schema.org", "@type": "Article", "headline": p["title"], "datePublished": p["date"], "author": {"@type": "Organization", "name": SITE["name"]}, "publisher": {"@id": SITE["base_url"] + "/#business"}}], prio=0.5)
 
 def contact(R):
-    return phero(R, "Contact us", "Let's Build Something <em>Great Together</em>", "Tell us about your project and we will get back to you.", [("Home", "index.html"), ("Contact", "contact.html")]) + f'''
+    return phero(R, "Contact us", "Let's Build Something <em>Great Together</em>", "Tell us about your project and we will get back to you.", [("Home", "index.html"), ("Contact", "contact.html")], phone="entry") + f'''
 <section class="on-light"><div class="wrap">
  <div class="cards3">
   <a class="ccard rv" href="tel:{SITE["tel"]}" data-track="phone_click">{icon("phone")}<small>Call</small><b>{SITE["phone"]}</b></a>
@@ -634,7 +641,7 @@ def estimate(R):
     svc_opts = "".join(f'<label class="opt"><input type="radio" name="service" value="{E(s["name"])}" data-slug="{s["slug"]}" required><span><b>{E(s["name"])}</b><small>{E(s["short"])}</small></span></label>' for s in SERVICES) + '<label class="opt"><input type="radio" name="service" value="Other / not sure"><span><b>Other / not sure</b><small>Describe it later in the form.</small></span></label>'
     def opts(name, items):
         return "".join(f'<label class="opt"><input type="radio" name="{name}" value="{E(v)}" required><span><b>{E(v)}</b>{f"<small>{E(d)}</small>" if d else ""}</span></label>' for v, d in items)
-    return phero(R, "Request a free estimate", "Smart <em>Estimate Builder</em>", "Answer a few questions so we can understand your project. Takes about three minutes. Prefer to talk? Call " + SITE["phone"] + ".", [("Home", "index.html"), ("Free Estimate", "free-estimate.html")]) + f'''
+    return phero(R, "Request a free estimate", "Smart <em>Estimate Builder</em>", "Answer a few questions so we can understand your project. Takes about three minutes. Prefer to talk? Call " + SITE["phone"] + ".", [("Home", "index.html"), ("Free Estimate", "free-estimate.html")], short=True) + f'''
 <section class="ivory grain"><div class="wrap" style="max-width:920px">
 <form class="wiz" data-wizard novalidate>
  <div class="top"><div><p class="kicker" style="margin:0">Step <span data-sn>1</span> of 10</p><b data-st style="font:600 1.3rem var(--serif)">Service</b></div><a class="link" href="{R}contact.html">Quick contact instead {ar()}</a></div>
@@ -661,7 +668,7 @@ def estimate(R):
 def booking(R):
     types = [("On-site visit", "We visit your property"), ("Phone call", "A call to discuss your project"), ("Video call", "Meet online")]
     t = "".join(f'<label class="opt"><input type="radio" name="ctype" value="{v}" required><span><b>{v}</b><small>{d}</small></span></label>' for v, d in types)
-    return phero(R, "Consultation booking", "Book a <em>Consultation</em>", "Choose a consultation type and a preferred time. All times are Eastern Time (America/New_York).", [("Home", "index.html"), ("Book a Consultation", "book-consultation.html")]) + f'''
+    return phero(R, "Consultation booking", "Book a <em>Consultation</em>", "Choose a consultation type and a preferred time. All times are Eastern Time (America/New_York).", [("Home", "index.html"), ("Book a Consultation", "book-consultation.html")], short=True) + f'''
 <section class="ivory grain"><div class="wrap">
 <form data-booking novalidate>
  <div class="notice" data-book-mode><b>Requesting a time</b>Hayat Builder confirms every appointment by phone or email. Your chosen time is a request, not a booking, until it is confirmed.</div>
@@ -705,8 +712,7 @@ def login(R):
 </div>'''
 
 def admin_portal(R):
-    return f'''<style>.hdr.light:not(.solid){{background:var(--paper)}}</style>
-<div class="auth">
+    return f'''<div class="auth">
  <div class="side">{pic("front_wide", R, loading="eager", alt="")}<div><p class="kicker">Admin portal</p><h1 style="font-size:clamp(2.2rem,4vw,3.4rem)">Manage your site, <em>securely</em></h1><p>For Hayat Builder staff only.</p></div></div>
  <div class="main"><div>
   <h2>Admin sign in</h2>

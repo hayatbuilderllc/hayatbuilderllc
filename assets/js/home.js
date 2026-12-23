@@ -40,7 +40,8 @@
         let i = 0; marks.forEach((m, k) => { if (p >= m) i = k; }); setStep(i);
       };
       let shown = 0, raf = 0, near = false;
-      const target = () => { const r = sec.getBoundingClientRect(); return Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight))); };
+      // on phones the drawing starts while the section is still scrolling in, so the frame is never empty
+      const target = () => { const lead = innerWidth <= 900 ? innerHeight * .55 : 0, r = sec.getBoundingClientRect(); return Math.min(1, Math.max(0, (lead - r.top) / Math.max(1, r.height - innerHeight + lead))); };
       const loop = () => {
         const t = target(); shown += (t - shown) * .16;
         if (Math.abs(t - shown) < .0008) shown = t;
@@ -74,7 +75,7 @@
   };
   const renderList = () => {
     const l = $('#x3d-list'); if (!l) return;
-    l.innerHTML = HS.map((h, i) => `<button class="chip" type="button" style="color:var(--ivory);border-color:var(--line-d)" aria-pressed="${i === active}" data-i="${i}">${i + 1}. ${h.n}</button>`).join('');
+    l.innerHTML = HS.map((h, i) => `<button class="chip" type="button" aria-pressed="${i === active}" data-i="${i}">${i + 1}. ${h.n}</button>`).join('');
     l.onclick = e => { const b = e.target.closest('[data-i]'); if (b) showInfo(+b.dataset.i); };
   };
   renderList();
@@ -132,7 +133,7 @@
     const hsEls = $$('.hs', vp);
 
     // camera orbit, render on demand
-    let th = .65, ph = 1.08, rad = 36, tgt = new T.Vector3(0, 3, 1.5), goal = null;
+    let th = .65, ph = 1.08, rad = innerWidth < 700 ? 50 : 36, home = rad, tgt = new T.Vector3(0, 3, 1.5), goal = null;
     const resize = () => { const w = vp.clientWidth, h = vp.clientHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); draw(); };
     function draw() {
       cam.position.set(tgt.x + rad * Math.sin(ph) * Math.sin(th), tgt.y + rad * Math.cos(ph), tgt.z + rad * Math.sin(ph) * Math.cos(th));
@@ -142,10 +143,18 @@
     }
     let raf = 0; const req = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; if (goal) { th += (goal.th - th) * .12; ph += (goal.ph - ph) * .12; rad += (goal.rad - rad) * .12; if (Math.abs(goal.th - th) + Math.abs(goal.rad - rad) < .01) goal = null; else req(); } draw(); }); };
     const clamp = () => { ph = Math.min(1.45, Math.max(.35, ph)); rad = Math.min(60, Math.max(16, rad)); };
-    let drag = null;
-    vp.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; drag = { x: e.clientX, y: e.clientY }; vp.setPointerCapture(e.pointerId); goal = null; });
-    vp.addEventListener('pointermove', e => { if (!drag) return; th -= (e.clientX - drag.x) * .008; ph -= (e.clientY - drag.y) * .006; drag = { x: e.clientX, y: e.clientY }; clamp(); req(); });
-    vp.addEventListener('pointerup', () => drag = null);
+    // drag to turn; two fingers to zoom. On touch screens an up or down swipe still scrolls the page (touch-action: pan-y).
+    const pt = new Map(); let gap = 0;
+    const spread = () => { const [a, b] = [...pt.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    vp.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; pt.set(e.pointerId, { x: e.clientX, y: e.clientY }); vp.setPointerCapture(e.pointerId); goal = null; if (pt.size === 2) gap = spread(); });
+    vp.addEventListener('pointermove', e => {
+      const o = pt.get(e.pointerId); if (!o) return;
+      const n = { x: e.clientX, y: e.clientY }; pt.set(e.pointerId, n);
+      if (pt.size === 2) { const g = spread(); if (g) rad *= gap / g; gap = g; }
+      else { th -= (n.x - o.x) * .008; if (e.pointerType !== 'touch') ph -= (n.y - o.y) * .006; }
+      clamp(); req();
+    });
+    ['pointerup', 'pointercancel'].forEach(t => vp.addEventListener(t, e => pt.delete(e.pointerId)));
     vp.addEventListener('wheel', e => { e.preventDefault(); rad += e.deltaY * .02; clamp(); req(); }, { passive: false });
     vp.tabIndex = 0;
     vp.addEventListener('keydown', e => { const k = { ArrowLeft: [-.15, 0], ArrowRight: [.15, 0], ArrowUp: [0, -.1], ArrowDown: [0, .1] }[e.key]; if (k) { e.preventDefault(); th += k[0]; ph += k[1]; clamp(); req(); } });
@@ -155,7 +164,7 @@
     const [zi, zo, rs] = $$('button', ctl);
     zi.onclick = () => { goal = { th, ph, rad: Math.max(16, rad - 6) }; req(); };
     zo.onclick = () => { goal = { th, ph, rad: Math.min(60, rad + 6) }; req(); };
-    rs.onclick = () => { goal = { th: .65, ph: 1.08, rad: 36 }; req(); };
+    rs.onclick = () => { goal = { th: .65, ph: 1.08, rad: home }; req(); };
     select = i => { const p = pts[i]; let a = Math.atan2(p.x - tgt.x, p.z - tgt.z); while (a - th > Math.PI) a -= 2 * Math.PI; while (th - a > Math.PI) a += 2 * Math.PI; goal = { th: a, ph: HS[i].p[1] > 8 ? .7 : 1.1, rad: 30 }; req(); };
     new ResizeObserver(resize).observe(vp); resize();
     showInfo(0);

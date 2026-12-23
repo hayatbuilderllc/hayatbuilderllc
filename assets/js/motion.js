@@ -25,7 +25,7 @@
   if (hdr && !reduce) {
     let last = scrollY, tick = false;
     const check = () => {
-      const y = scrollY, busy = hdr.querySelector('[aria-expanded="true"]') || hdr.matches(':hover, :focus-within') || document.body.style.overflow === 'hidden';
+      const y = scrollY, busy = hdr.querySelector('[aria-expanded="true"]') || hdr.matches(':hover, :focus-within') || document.body.classList.contains('lock');
       if (!busy) hdr.classList.toggle('hide', y > last + 4 && y > 420);
       if (y < last - 4 || y < 200) hdr.classList.remove('hide');
       last = y; tick = false;
@@ -128,28 +128,26 @@
     forms.forEach(f => io.observe(f));
   }
 
-  /* ---- mobile action bar (call, WhatsApp, estimate) ---- */
-  const skip = /(free-estimate|book-consultation|contact|client-|admin|404)/.test(location.pathname);
-  const call = $('.hdr .call');
+  /* ---- phone action bar (call, WhatsApp, questions, estimate). Steps aside for forms. ---- */
+  const skip = /(free-estimate|book-consultation|client-|admin)/.test(location.pathname);
+  const call = $('.hdr .call'), ask = $('.helper-btn'), helper = $('#helper');
   let upd = () => {};
   if (!skip && call) {
     const R = window.HB_ROOT || '', num = (window.HB_CONFIG || {}).whatsapp;
     const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const bar = document.createElement('div');
     bar.className = 'mbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Quick actions');
-    bar.innerHTML = `<a class="c" href="${call.getAttribute('href')}" data-track="phone_click">${$('svg', call).outerHTML}Call</a>
-      <a class="w" href="https://wa.me/${num}?text=${encodeURIComponent('Hello Hayat Builder, I would like to talk about a project.')}" target="_blank" rel="noopener" data-track="whatsapp_click">${ic('<path d="M3.5 20.5l1.3-4.3a8.5 8.5 0 1 1 3.2 3.1z"/><path d="M8.500 11.500h7"/>')}WhatsApp</a>
+    bar.innerHTML = `<a href="${call.getAttribute('href')}" data-track="phone_click">${$('svg', call).outerHTML}Call</a>
+      <a class="w" href="https://wa.me/${num}?text=${encodeURIComponent('Hello Hayat Builder, I would like to talk about a project.')}" target="_blank" rel="noopener" data-track="whatsapp_click">${ic('<path d="M3.5 20.5l1.3-4.3a8.5 8.5 0 1 1 3.2 3.1z"/><path d="M9.2 8c-1 2.6 3.9 7.7 6.800 6.700l.4-1.800-2-1-1 1c-1-.5-1.900-1.400-2.300-2.300l1-1-.9-2z"/>')}WhatsApp</a>
+      <button type="button" aria-controls="helper">${ic('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 10h8M8 13h5"/>')}Questions</button>
       <a class="e" href="${$('#quote') ? '#quote' : R + 'free-estimate'}">Free Estimate</a>`;
     document.body.appendChild(bar); document.body.classList.add('has-bar');
-    const ftr = $('.ftr');
-    let footerIn = false;
-    upd = () => {
-      const on = scrollY > 360 && !footerIn && !formIn;
-      bar.classList.toggle('show', on); document.body.classList.toggle('mbar-on', on);
-    };
-    if (ftr && 'IntersectionObserver' in window) new IntersectionObserver(es => { footerIn = es[0].isIntersecting; upd(); }).observe(ftr);
-    addEventListener('scroll', upd, { passive: true }); upd();
+    $('button', bar).addEventListener('click', e => { e.stopPropagation(); ask.click(); });
+    upd = () => { bar.classList.toggle('show', !formIn); document.body.classList.toggle('mbar-on', !formIn); };
+    upd();
   }
+  /* tap outside the quick answers sheet to close it */
+  if (helper && ask) document.addEventListener('click', e => { if (helper.classList.contains('open') && !helper.contains(e.target) && !ask.contains(e.target)) $('header button', helper).click(); });
 
   /* ---- small toast for copy actions ---- */
   const toast = document.createElement('div'); toast.className = 'toast'; toast.setAttribute('role', 'status'); document.body.appendChild(toast);
