@@ -38,7 +38,7 @@ Reviews and before/after pairs are added in `assets/js/config.js` (`testimonials
 Those sections, and the links to them, are left out while the lists are empty. Run the build after changing them.
 
 Consultation hours, holidays and other closed dates are in `consultationHours` in `assets/js/config.js`.
-**The values there are placeholders until Hayat Builder confirms them.** No rebuild is needed for these.
+No rebuild is needed for these.
 
 ZIP codes and New Jersey towns come from `assets/js/nj-places.js`. Refresh them about once a year with
 `pip install zipcodes && python3 _build/nj_places.py`, then run the build.
@@ -48,7 +48,7 @@ Write internal links with `.html` in the templates: the build turns them into th
 ## Deploy (staging first)
 1. Push this folder to a new branch of the Hayat repository (keep the current site as a backup).
 2. Import into Vercel as a preview deployment. No build command; output directory is the root.
-3. Set the production domain in `_build/content.py` (`base_url`, currently assumed `https://hayatbuilderllc.com`), rebuild, redeploy.
+3. Set the production domain in `_build/content.py` (`base_url`, currently `https://www.njhomerenovation.com`), rebuild, redeploy.
 4. Submit `sitemap.xml` in Google Search Console.
 
 ## Admin panel

@@ -5,4 +5,4 @@ Disallow: /api/
 Disallow: /client-dashboard
 Disallow: /client-login
 
-Sitemap: https://hayatbuilderllc.com/sitemap.xml
+Sitemap: https://www.njhomerenovation.com/sitemap.xml
