@@ -56,6 +56,9 @@ Write internal links with `.html` in the templates: the build turns them into th
 ## Admin panel
 `/admin` is served by `api/admin.js` only to a signed-in browser; everyone else is sent to `/admin-portal`.
 Set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` in Vercel, then redeploy. Without them nobody can sign in.
+`ADMIN_PASSWORD` is only the starting password. "Change password" in the panel stores a salted hash in the project's private
+Vercel Blob store (`admin/password-production.json`), which replaces it at once and stays through redeploys.
+Forgotten password: set a strong `ADMIN_PASSWORD`, delete that file in Vercel under Storage, then redeploy.
 Never put an `admin.html` in the site root (`.vercelignore` blocks it as a safeguard).
 
 ## Turn on the backend

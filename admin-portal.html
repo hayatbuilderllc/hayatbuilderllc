@@ -55,7 +55,8 @@
   <form class="form" method="post" action="/api/admin-login" style="grid-template-columns:1fr">
    <div data-msg role="alert"></div>
    <div class="f"><label for="a-user">Username</label><input id="a-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
-   <div class="f"><label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="current-password" required></div>
+   <div class="f"><label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></div>
+   <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" data-showpw style="width:20px;height:20px;min-height:0">Show password</label>
    <button class="btn btn-dark" type="submit">Sign in <span class="ar" aria-hidden="true">→</span></button>
   </form>
  </div></div>
@@ -63,7 +64,8 @@
 <script>
 (() => {
   const q = new URLSearchParams(location.search), text = {
-    login: 'That username and password did not match. Check them and try again.',
+    login: 'That username and password did not match. Capital and small letters matter in the password.',
+    down: 'Sign-in is not available right now. Please try again in a few minutes.',
     wait: 'Too many attempts. Wait 15 minutes, then try again.',
     setup: 'Admin sign-in is not set up on this deployment yet.',
   }[q.get('error')] || (q.has('signedout') ? 'You are signed out.' : '');
@@ -98,6 +100,6 @@
 <script src="assets/js/config.js" defer></script>
 <script src="assets/js/main.js?v=5ae831db" defer></script>
 <script src="assets/js/motion.js?v=da685abe" defer></script>
-
+<script src="assets/js/portal.js?v=ea5e79fa" defer></script>
 </body>
 </html>

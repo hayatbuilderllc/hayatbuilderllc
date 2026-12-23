@@ -719,7 +719,8 @@ def admin_portal(R):
   <form class="form" method="post" action="/api/admin-login" style="grid-template-columns:1fr">
    <div data-msg role="alert"></div>
    <div class="f"><label for="a-user">Username</label><input id="a-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
-   <div class="f"><label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="current-password" required></div>
+   <div class="f"><label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></div>
+   <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" data-showpw style="width:20px;height:20px;min-height:0">Show password</label>
    <button class="btn btn-dark" type="submit">Sign in {ar()}</button>
   </form>
  </div></div>
@@ -727,7 +728,8 @@ def admin_portal(R):
 <script>
 (() => {{
   const q = new URLSearchParams(location.search), text = {{
-    login: 'That username and password did not match. Check them and try again.',
+    login: 'That username and password did not match. Capital and small letters matter in the password.',
+    down: 'Sign-in is not available right now. Please try again in a few minutes.',
     wait: 'Too many attempts. Wait 15 minutes, then try again.',
     setup: 'Admin sign-in is not set up on this deployment yet.',
   }}[q.get('error')] || (q.has('signedout') ? 'You are signed out.' : '');
@@ -763,20 +765,31 @@ def dash_client(R):
 def dash_admin(R):
     return f'''<div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
- <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Estimate enquiries &amp; leads</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button>
+ <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Estimate enquiries &amp; leads</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
  <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
- <div class="demo" data-demo><b>Sample data.</b> The leads shown here are examples. Changes are not saved until the database (Supabase) is connected.</div>
+ <div class="demo" data-starting hidden role="status"><b>You are using the starting password.</b> It is easy to guess. Change it before you connect real data. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
+ <div class="demo" data-demo><b>No database connected yet.</b> Leads, bookings and projects will appear here once it is connected.</div>
  <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
  <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Estimate enquiries &amp; leads</h2>
   <div class="panel"><div class="gal-tools"><label class="search"><span class="sr">Search leads</span><input type="search" placeholder="Search name, service, reference" data-lsearch></label><div class="f" style="min-width:220px"><label class="sr" for="lf">Status</label><select id="lf" data-lfilter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
   <div style="overflow-x:auto"><table class="tbl stack"><thead><tr><th>Reference</th><th>Name</th><th>Service</th><th>Received</th><th>Status</th></tr></thead><tbody data-leads></tbody></table></div><p data-lout class="muted" aria-live="polite"></p></div></section>
- <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Consultation bookings</h2><div class="panel"><p>Booking requests appear here with confirm, reschedule and cancel actions once the backend is connected. The database prevents two confirmed bookings in the same slot.</p></div></section>
- <section data-panel="projects" style="padding:0" hidden><h2 style="font-size:2.4rem">Projects &amp; progress</h2><div class="panel"><p>Create projects, set the current stage and progress, post updates and upload progress photos for each client.</p></div></section>
- <section data-panel="content" style="padding:0" hidden><h2 style="font-size:2.4rem">Gallery, testimonials &amp; blog</h2><div class="panel"><p>Manage project photos, before-and-after pairs, approved testimonials (with customer permission) and blog articles. Published items appear on the public site automatically.</p></div></section>
- <section data-panel="users" style="padding:0" hidden><h2 style="font-size:2.4rem">Clients &amp; roles</h2><div class="panel"><p>Roles: <span class="pill">admin</span> full access, <span class="pill">staff</span> leads, bookings and projects, <span class="pill g">client</span> own project only.</p></div></section>
- <section data-panel="settings" style="padding:0" hidden><h2 style="font-size:2.4rem">Website settings</h2><div class="panel"><p>Company contact details, service areas, social links and analytics IDs.</p></div></section>
+ <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Consultation bookings</h2><div class="panel"><h3>No bookings yet</h3><p class="muted">Booking requests will appear here once the database is connected.</p></div></section>
+ <section data-panel="projects" style="padding:0" hidden><h2 style="font-size:2.4rem">Projects &amp; progress</h2><div class="panel"><h3>No projects yet</h3><p class="muted">Client projects and their progress will appear here once the database is connected.</p></div></section>
+ <section data-panel="content" style="padding:0" hidden><h2 style="font-size:2.4rem">Gallery, testimonials &amp; blog</h2><div class="panel"><h3>Nothing added yet</h3><p class="muted">Photos, testimonials and blog articles will be managed here once the database is connected.</p></div></section>
+ <section data-panel="users" style="padding:0" hidden><h2 style="font-size:2.4rem">Clients &amp; roles</h2><div class="panel"><h3>No clients yet</h3><p class="muted">Client and staff accounts will appear here once the database is connected.</p></div></section>
+ <section data-panel="settings" style="padding:0" hidden><h2 style="font-size:2.4rem">Website settings</h2><div class="panel"><h3>Sign-in</h3><p class="muted">Change the password for this admin panel.</p><button class="btn btn-ghost" type="button" data-goto="password">Change password</button></div></section>
+ <section data-panel="password" style="padding:0" hidden><h2 style="font-size:2.4rem">Change password</h2><div class="panel">
+  <form class="form" method="post" action="/api/admin-password" style="grid-template-columns:1fr;max-width:440px">
+   <div data-pwmsg role="alert"></div>
+   <input type="text" name="username" autocomplete="username" hidden>
+   <div class="f"><label for="p-cur">Current password</label><input id="p-cur" name="current" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></div>
+   <div class="f"><label for="p-new">New password</label><input id="p-new" name="new" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10" maxlength="200" required><p class="hint">At least 10 characters.</p></div>
+   <div class="f"><label for="p-rep">New password again</label><input id="p-rep" name="repeat" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" minlength="10" maxlength="200" required></div>
+   <label style="display:flex;gap:10px;align-items:center;min-height:44px"><input type="checkbox" data-showpw style="width:20px;height:20px;min-height:0">Show password</label>
+   <button class="btn btn-dark" type="submit">Change password</button>
+  </form><p class="muted" style="margin-top:18px">Every other phone or computer is signed out when you change it.</p></div></section>
 </main></div>'''
 
 def legal(kind):
@@ -847,7 +860,7 @@ def build():
     page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js",), noindex=True)
     # Never leave the admin page in the site root, where it would be public: api/admin.js serves it after sign-in.
     os.replace(os.path.join(ROOT, "admin.html"), os.path.join(ROOT, "api/_admin.html"))
-    page("admin-portal.html", "Admin Portal | Hayat Builder LLC", "Sign in to the Hayat Builder admin panel.", admin_portal, "", noindex=True, light=True)
+    page("admin-portal.html", "Admin Portal | Hayat Builder LLC", "Sign in to the Hayat Builder admin panel.", admin_portal, "", scripts=("portal.js",), noindex=True, light=True)
     page("privacy-policy.html", "Privacy Policy | Hayat Builder LLC", "How Hayat Builder LLC collects and uses personal information.", legal("privacy"), "", prio=0.3)
     page("terms-of-use.html", "Terms of Use | Hayat Builder LLC", "Terms for using the Hayat Builder LLC website.", legal("terms"), "", prio=0.3)
     page("404.html", "Page Not Found | Hayat Builder LLC", "The page you are looking for could not be found.", notfound, "", noindex=True)
