@@ -894,19 +894,20 @@ def dash_client(R):
 def dash_admin(R):
     return f'''<div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
- <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="site">Edit website</button><button type="button" data-tab="leads">Enquiries</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
+ <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="sheet">Google Sheets</button><button type="button" data-tab="site">Edit website</button><button type="button" data-tab="leads">Enquiries</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="settings">Settings</button><button type="button" data-tab="password">Change password</button>
  <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
  <div class="demo" data-starting hidden role="status"><b>Change your password to see your enquiries and edit the website.</b> You are using the starting password, which is easy to guess. Customer details and website editing stay locked until you change it. <button class="btn btn-dark" type="button" data-goto="password" style="margin-top:10px;display:flex">Change password</button></div>
  <div class="demo" data-demo role="status">Loading your enquiries…</div>
- <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
+ <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel" data-sheet-card hidden></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
  <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Enquiries</h2>
   <div class="panel" data-board="leads"><div class="gal-tools"><label class="search"><span class="sr">Search enquiries</span><input type="search" placeholder="Search name, phone, reference" data-q></label><div class="f" style="min-width:220px"><label class="sr" for="f-leads">Status</label><select id="f-leads" data-filter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
   <table class="tbl stack"><thead><tr><th>Name</th><th>Service</th><th>Received</th><th>Status</th><th><span class="sr">Open</span></th></tr></thead><tbody data-rows></tbody></table><p data-say class="muted" aria-live="polite"></p></div></section>
  <section data-panel="bookings" style="padding:0" hidden><h2 style="font-size:2.4rem">Bookings</h2>
   <div class="panel" data-board="bookings"><div class="gal-tools"><label class="search"><span class="sr">Search bookings</span><input type="search" placeholder="Search name, phone, reference" data-q></label><div class="f" style="min-width:220px"><label class="sr" for="f-bookings">Status</label><select id="f-bookings" data-filter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
   <table class="tbl stack"><thead><tr><th>Name</th><th>Type</th><th>Requested time</th><th>Status</th><th><span class="sr">Open</span></th></tr></thead><tbody data-rows></tbody></table><p data-say class="muted" aria-live="polite"></p></div></section>
+ <section data-panel="sheet" style="padding:0" hidden data-sheet><h2 style="font-size:2.4rem">Google Sheets</h2><p class="panel" role="status">Loading…</p></section>
  <section data-panel="site" style="padding:0" hidden data-editor><link rel="stylesheet" href="{R}assets/css/editor.css"><h2 style="font-size:2.4rem">Edit website</h2><p data-ed-load class="panel" role="status">Loading the editor…</p></section>
  <section data-panel="settings" style="padding:0" hidden><h2 style="font-size:2.4rem">Website settings</h2><div class="panel"><h3>Sign-in</h3><p class="muted">Change the password for this admin panel.</p><button class="btn btn-ghost" type="button" data-goto="password">Change password</button></div></section>
  <section data-panel="password" style="padding:0" hidden><h2 style="font-size:2.4rem">Change password</h2><div class="panel">
@@ -1051,7 +1052,7 @@ def pages():
     page("book-consultation.html", "Book a Consultation | Hayat Builder LLC", "Request a consultation with Hayat Builder LLC. All times in Eastern Time.", booking, "book-consultation.html", scripts=("nj-places.js", "hours.js", "forms.js"), prio=0.8)
     page("client-login.html", "Client Login | Hayat Builder LLC", "Sign in to the Hayat Builder client portal.", login, "client-login.html", scripts=("portal.js",), noindex=True, light=True)
     page("client-dashboard.html", "Client Dashboard | Hayat Builder LLC", "Hayat Builder client project dashboard.", dash_client, "client-login.html", scripts=("portal.js",), noindex=True)
-    page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js", "editor.js"), noindex=True)
+    page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js", "sheet.js", "editor.js"), noindex=True)
     page("admin-portal.html", "Admin Portal | Hayat Builder LLC", "Sign in to the Hayat Builder admin panel.", admin_portal, "", scripts=("portal.js",), noindex=True, light=True)
     page("privacy-policy.html", "Privacy Policy | Hayat Builder LLC", "How Hayat Builder LLC collects and uses personal information.", legal("privacy"), "", prio=0.3)
     page("terms-of-use.html", "Terms of Use | Hayat Builder LLC", "Terms for using the Hayat Builder LLC website.", legal("terms"), "", prio=0.3)

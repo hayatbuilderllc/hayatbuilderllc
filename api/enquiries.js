@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { db, json } from './_db.js';
 import { crossSite } from './_session.js';
+import { syncLater } from './_sheet.js';
 
 // The same rules the pages use, so a request is checked against what the visitor was shown.
 const site = {};
@@ -87,6 +88,7 @@ export async function POST(request) {
     const address = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
     data.row.ip_hash = createHmac('sha256', process.env.SITE_API_KEY || '').update(address).digest('hex');
     const { uploads } = await db('submit', data);
+    syncLater(); // the Google Sheet, after the visitor has the answer
     return json(200, { ok: true, uploads });
   } catch (err) {
     if (err instanceof Invalid) return json(422, { error: err.message });

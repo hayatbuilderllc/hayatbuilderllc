@@ -22,6 +22,7 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 | Admin panel | Locked with the starting password and when signed out; search, status, notes, files, delete, Copy CSV; a second confirmed booking at the same time is refused and the time shows as booked on the calendar |
 | Website editor (23 December 2026, phone size, real functions, in-memory database) | Locked with the starting password; edit, add a service, upload a photo, reorder, preview, publish, bring back an earlier version; unfinished entries and a wrong Vercel link are refused; edits from two devices do not overwrite each other; typed HTML shows as text; 40 random bad inputs build without errors |
 | Website editor on the Vercel preview (real database and photo storage) | Sign-in lock, draft save, photo upload, draft preview, publish, and the next build showing the published text and photo; the live site's content is untouched |
+| Google Sheet of leads (23 December 2026, real functions, real Postgres, Google's side imitated) | Locked when signed out; wrong link, wrong script and no access are explained; each form adds one row, never two; `=`, `+` and `-` stay text; status follows both ways; with Google down the visitor notices nothing and the row arrives later; a deleted sheet is made again with every lead |
 | Starting content | The built pages show the same as before the editor was added |
 
 ## Lighthouse (mobile emulation, local server)
@@ -39,4 +40,5 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 ## Not tested (needs credentials or live services)
 - Client login and password recovery (the client portal is not built yet).
 - Google Analytics / GTM / Meta Pixel (no IDs supplied).
+- The Google Sheet script inside a real Google account (needs the owner to connect it).
 - Real-device Safari / iOS testing.
