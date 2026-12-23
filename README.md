@@ -8,7 +8,7 @@ No framework or build step is needed to serve it; Python 3 is only needed to reg
 index.html, about.html, services.html, services/*.html, projects.html, projects/*.html,
 process.html, testimonials.html, service-areas.html, blog.html, blog/*.html, contact.html,
 free-estimate.html, book-consultation.html, client-login.html, client-dashboard.html,
-admin.html, privacy-policy.html, terms-of-use.html, 404.html
+admin-portal.html, privacy-policy.html, terms-of-use.html, 404.html
 assets/css/site.css     design system (colours, type, components, motion, reduced-motion)
 assets/js/config.js     public settings: form endpoint, Supabase public keys, analytics IDs, hours, reviews
 assets/js/main.js       navigation, mega menu, mobile menu, reveals, gallery + lightbox, helper, consent
@@ -16,6 +16,7 @@ assets/css/motion.css  motion + UX layer: page transitions, card spotlight, mobi
 assets/js/motion.js     motion + UX behaviour: photo slider, mobile action bar (no dependencies, disabled for reduced-motion)
 assets/js/home.js       Blueprint-to-Reality (plain JS) + 3D house explorer (Three.js, lazy)
 assets/js/forms.js      estimate builder, consultation booking, quick contact
+assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
 assets/js/portal.js     client login / dashboard / admin (Supabase when configured)
 assets/img/             logo and project photos; the -400/-800/-1200 AVIF and WebP files are generated
 assets/fonts/           Manrope and Cormorant Garamond, self-hosted (both SIL Open Font License)
@@ -23,6 +24,7 @@ _build/images.py        makes the small photo versions; run it after adding a JP
 _build/content.py       ALL company facts, services, projects, FAQs, articles (edit here)
 _build/build.py         page templates; run to regenerate every .html, sitemap.xml and robots.txt
 api/enquiries.js        Vercel function: stores forms in Supabase, uploads files, emails via Resend
+api/admin*.js           admin sign-in, sign-out and the protected /admin page (HTML in api/_admin.html)
 supabase/migrations/    database schema, indexes, row-level security, storage buckets, audit log
 vercel.json             clean URLs, caching, security headers, redirects
 ```
@@ -30,16 +32,29 @@ vercel.json             clean URLs, caching, security headers, redirects
 ## Edit content
 1. Change `_build/content.py` (or templates in `_build/build.py`).
 2. Run `python3 _build/build.py` from the site root.
-3. Preview: `python3 -m http.server` and open http://localhost:8000.
+3. Preview with clean URLs: `npx serve` and open the address it prints.
 
 Reviews and before/after pairs are added in `assets/js/config.js` (`testimonials`, `beforeAfter`).
-Those sections stay hidden or show a "coming soon" state while the lists are empty.
+Those sections, and the links to them, are left out while the lists are empty. Run the build after changing them.
+
+Consultation hours, holidays and other closed dates are in `consultationHours` in `assets/js/config.js`.
+**The values there are placeholders until Hayat Builder confirms them.** No rebuild is needed for these.
+
+ZIP codes and New Jersey towns come from `assets/js/nj-places.js`. Refresh them about once a year with
+`pip install zipcodes && python3 _build/nj_places.py`, then run the build.
+
+Write internal links with `.html` in the templates: the build turns them into the clean URLs Vercel serves.
 
 ## Deploy (staging first)
 1. Push this folder to a new branch of the Hayat repository (keep the current site as a backup).
 2. Import into Vercel as a preview deployment. No build command; output directory is the root.
 3. Set the production domain in `_build/content.py` (`base_url`, currently assumed `https://hayatbuilderllc.com`), rebuild, redeploy.
 4. Submit `sitemap.xml` in Google Search Console.
+
+## Admin panel
+`/admin` is served by `api/admin.js` only to a signed-in browser; everyone else is sent to `/admin-portal`.
+Set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` in Vercel, then redeploy. Without them nobody can sign in.
+Never put an `admin.html` in the site root (`.vercelignore` blocks it as a safeguard).
 
 ## Turn on the backend
 1. Create a Supabase project (staging first). Apply `supabase/migrations/*.sql`.

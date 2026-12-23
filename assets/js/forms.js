@@ -3,7 +3,7 @@
    still presses send there, so the page never claims a message was delivered.
    If HB_CONFIG.formEndpoint is also set, the same request is POSTed there (with retry). */
 (() => {
-  const { $, $$, esc, C, R } = window.HB;
+  const { $, $$, esc, C, R, zipStatus } = window.HB;
   const TZ = 'America/New_York';
   const loadedAt = Date.now();
   const MAX_FILES = 5, MAX_MB = 10, TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
@@ -72,7 +72,12 @@
     if (el.required && !v) return setErr(el, 'This field is required.');
     if (el.type === 'email' && v && !isEmail(v)) return setErr(el, 'Enter a valid email address, like name@example.com.');
     if (el.type === 'tel' && v && !isPhone(v)) return setErr(el, 'Enter a phone number with at least 10 digits.');
-    if (el.name === 'zip' && v && !/^\d{5}$/.test(v)) return setErr(el, 'Enter a 5-digit ZIP code.');
+    if (el.name === 'zip' && v) {
+      const zip = v.replace(/^(\d{5})[\s-]*\d{4}$/, '$1'), st = zipStatus(zip); // autofill may add the +4 part
+      if (zip !== el.value) el.value = zip;
+      if (st === 'format') return setErr(el, 'Enter a 5-digit ZIP code.');
+      if (st === 'invalid') return setErr(el, `We can't find ZIP code ${zip}. Check the five digits.`);
+    }
     if (el.minLength > 0 && v && v.length < el.minLength) return setErr(el, `Please add a little more detail (at least ${el.minLength} characters).`);
     return setErr(el, '');
   };
@@ -116,7 +121,7 @@
       let ok = true;
       $$('input:not([type=radio]):not([type=checkbox]):not([type=file]):not(.hp), textarea', s).forEach(el => { if (!checkField(el)) ok = false; });
       const zip = $('[name=zip]', s);
-      if (ok && zip && !/^0[78]/.test(zip.value) && zip.dataset.warned !== zip.value) { zip.dataset.warned = zip.value; err.textContent = 'This ZIP code looks like it is outside New Jersey, where Hayat Builder works. Check it, or press Next again to continue anyway.'; return false; }
+      if (ok && zip && zipStatus(zip.value) === 'outside' && zip.dataset.warned !== zip.value) { zip.dataset.warned = zip.value; err.textContent = `${zip.value} is outside New Jersey, the area Hayat Builder serves. Correct it, or press Next again if you still want to ask.`; zip.focus(); return false; }
       const cb = $('input[type=checkbox][required]', s);
       if (cb && !cb.checked) { err.textContent = 'Please agree to the Privacy Policy so we can respond to your request.'; ok = false; }
       if (!ok) $('[aria-invalid=true]', s)?.focus();
@@ -154,7 +159,7 @@
       done.focus();
       const fields = Object.fromEntries(rows().filter(r => r[0] !== 'Files').map(([k, v]) => [k.toLowerCase().replace(/\W+/g, '_'), v]));
       await submit({ kind: 'Estimate request', reference, fields, files, out: $('[data-out]', done), summary, onSent: sent => {
-        if (sent) { done.innerHTML = `<h2 class="h3">Thank you, your request has been received.</h2><p>Your reference is <span class="ref">${reference}</span>. Hayat Builder will contact you to discuss your project. A confirmation has been sent to ${esc(val('email'))}.</p><p class="muted">Any estimate is non-binding and subject to a professional assessment.</p><a class="btn btn-dark" href="${R}index.html">Back to home</a>`; try { localStorage.removeItem(KEY); } catch (e) {} }
+        if (sent) { done.innerHTML = `<h2 class="h3">Thank you, your request has been received.</h2><p>Your reference is <span class="ref">${reference}</span>. Hayat Builder will contact you to discuss your project. A confirmation has been sent to ${esc(val('email'))}.</p><p class="muted">Any estimate is non-binding and subject to a professional assessment.</p><a class="btn btn-dark" href="${R || './'}">Back to home</a>`; try { localStorage.removeItem(KEY); } catch (e) {} }
       } });
     });
     show(0, true);
@@ -163,7 +168,29 @@
   /* ================= Booking ================= */
   const bk = $('[data-booking]');
   if (bk) {
-    const H = C.consultationHours || { days: [1, 2, 3, 4, 5], start: 9, end: 17, slotMinutes: 60, leadDays: 1, horizonDays: 60 };
+    const H = { slotMinutes: 60, leadDays: 1, horizonDays: 60, holidays: [], closedDates: [], ...C.consultationHours };
+    const WEEK = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+    const hoursOn = d => (H.week || {})[WEEK[d.getUTCDay()]];
+    const iso = d => d.toISOString().slice(0, 10);
+    // nth weekday of a month; n = -1 is the last one
+    const nth = (y, m, wd, n) => {
+      if (n < 0) { const end = new Date(Date.UTC(y, m + 1, 0)); return new Date(Date.UTC(y, m, end.getUTCDate() - (end.getUTCDay() - wd + 7) % 7)); }
+      return new Date(Date.UTC(y, m, 1 + (wd - new Date(Date.UTC(y, m, 1)).getUTCDay() + 7) % 7 + (n - 1) * 7));
+    };
+    const on = (m, d) => y => new Date(Date.UTC(y, m - 1, d));
+    const HOLIDAYS = {
+      "New Year's Day": on(1, 1), 'Martin Luther King Jr. Day': y => nth(y, 0, 1, 3), "Presidents' Day": y => nth(y, 1, 1, 3),
+      'Memorial Day': y => nth(y, 4, 1, -1), 'Juneteenth': on(6, 19), 'Independence Day': on(7, 4), 'Labor Day': y => nth(y, 8, 1, 1),
+      'Columbus Day': y => nth(y, 9, 1, 2), 'Veterans Day': on(11, 11), 'Thanksgiving': y => nth(y, 10, 4, 4),
+      'Day after Thanksgiving': y => new Date(+nth(y, 10, 4, 4) + 864e5), 'Christmas Eve': on(12, 24), 'Christmas Day': on(12, 25), "New Year's Eve": on(12, 31),
+    };
+    // reason we are closed on a date, or '' when it is a normal day
+    const closedFor = d => {
+      const day = iso(d), extra = H.closedDates.find(c => day >= c.from && day <= (c.to || c.from));
+      if (extra) return extra.reason || 'unavailable';
+      return H.holidays.find(h => HOLIDAYS[h] && iso(HOLIDAYS[h](d.getUTCFullYear())) === day) || '';
+    };
+    H.holidays.filter(h => !HOLIDAYS[h]).forEach(h => console.warn(`config.js: unknown holiday "${h}"`));
     // today's date in New York
     const nyParts = d => Object.fromEntries(new Intl.DateTimeFormat('en-US', { timeZone: TZ, year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', hourCycle: 'h23', minute: 'numeric' }).formatToParts(d).map(p => [p.type, p.value]));
     const now = nyParts(new Date());
@@ -179,12 +206,16 @@
     const drawCal = () => {
       $('[data-mt]', cal).textContent = view.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', year: 'numeric' });
       const y = view.getUTCFullYear(), m = view.getUTCMonth(), start = new Date(Date.UTC(y, m, 1)).getUTCDay(), n = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+      const shut = [];
       let h = '<span></span>'.repeat(start);
       for (let d = 1; d <= n; d++) {
-        const dt = new Date(Date.UTC(y, m, d)), ok = dt >= first && dt <= last && H.days.includes(dt.getUTCDay());
-        h += `<button type="button" data-d="${dt.toISOString().slice(0, 10)}" ${ok ? '' : 'disabled'} aria-pressed="${!!(picked && +picked === +dt)}" aria-label="${fmtDay(dt)}${ok ? '' : ', unavailable'}">${d}</button>`;
+        const dt = new Date(Date.UTC(y, m, d)), inRange = dt >= first && dt <= last, why = inRange && hoursOn(dt) ? closedFor(dt) : '';
+        const ok = inRange && hoursOn(dt) && !why;
+        if (why) shut.push(`${dt.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })} (${why})`);
+        h += `<button type="button" data-d="${dt.toISOString().slice(0, 10)}" ${ok ? '' : 'disabled'} aria-pressed="${!!(picked && +picked === +dt)}" aria-label="${fmtDay(dt)}${ok ? '' : esc(why && why !== 'unavailable' ? `, closed: ${why}` : ', unavailable')}">${d}</button>`;
       }
       days.innerHTML = h;
+      $('[data-closed]', cal).textContent = shut.length ? `No appointments: ${shut.join(', ')}.` : '';
       $('[data-m="-1"]', cal).disabled = view <= new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth(), 1));
       $('[data-m="1"]', cal).disabled = new Date(Date.UTC(y, m + 1, 1)) > last;
     };
@@ -192,10 +223,11 @@
       if (!picked) { slots.innerHTML = ''; return; }
       $('[data-sel]', bk).textContent = fmtDay(picked);
       let h = '';
-      for (let t = H.start * 60; t + H.slotMinutes <= H.end * 60; t += H.slotMinutes) h += `<button type="button" data-t="${t}" aria-pressed="${slot === t}">${fmtTime(t)} ET</button>`;
+      const [open, close] = hoursOn(picked);
+      for (let t = open * 60; t + H.slotMinutes <= close * 60; t += H.slotMinutes) h += `<button type="button" data-t="${t}" aria-pressed="${slot === t}">${fmtTime(t)} ET</button>`;
       slots.innerHTML = h;
     };
-    $$('[data-m]', cal).forEach(b => b.addEventListener('click', () => { view.setUTCMonth(view.getUTCMonth() + +b.dataset.m); drawCal(); }));
+    $$('[data-m]', cal).forEach(b => b.addEventListener('click', () => { view.setUTCMonth(view.getUTCMonth() + +b.dataset.m); drawCal(); if (b.disabled) $('[data-m]:not(:disabled)', cal)?.focus(); }));
     days.addEventListener('click', e => { const b = e.target.closest('[data-d]'); if (!b || b.disabled) return; picked = new Date(b.dataset.d + 'T00:00:00Z'); slot = null; drawCal(); drawSlots(); slots.querySelector('button')?.focus(); });
     slots.addEventListener('click', e => { const b = e.target.closest('[data-t]'); if (!b) return; slot = +b.dataset.t; drawSlots(); slots.querySelector(`[data-t="${slot}"]`).focus(); });
     drawCal();
@@ -215,9 +247,9 @@
       const when = `${fmtDay(picked)} at ${fmtTime(slot)} Eastern Time`;
       const f = n => $(`[name=${n}]`, bk).value.trim();
       const fields = { type: type.value, requested_time: when, date: picked.toISOString().slice(0, 10), minutes: slot, timezone: TZ, name: f('name'), phone: f('phone'), email: f('email'), zip: f('zip'), details: f('details') };
-      const summary = `Consultation request\nType: ${type.value}\nPreferred time: ${when}\nName: ${fields.name}\nPhone: ${fields.phone}\nEmail: ${fields.email}\nZIP: ${fields.zip || '-'}\nDetails: ${fields.details || '-'}`;
+      const summary = `Consultation request (time to be confirmed)\nType: ${type.value}\nPreferred time: ${when}\nName: ${fields.name}\nPhone: ${fields.phone}\nEmail: ${fields.email}\nZIP: ${fields.zip || '-'}\nDetails: ${fields.details || '-'}`;
       await submit({ kind: 'Consultation request', reference, fields, out, summary, onSent: sent => {
-        if (sent) out.innerHTML = `<div class="status" role="status"><b>Request received.</b> Reference <span class="ref">${reference}</span>. You asked for ${esc(when)}. Hayat Builder will confirm your appointment by phone or email.</div>`;
+        if (sent) out.innerHTML = `<div class="status" role="status"><b>Request received.</b> Reference <span class="ref">${reference}</span>. You asked for ${esc(when)}. The time is not booked until Hayat Builder confirms it by phone or email.</div>`;
       } });
     });
   }

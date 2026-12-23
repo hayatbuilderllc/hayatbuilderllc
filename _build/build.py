@@ -1,11 +1,29 @@
 #!/usr/bin/env python3
 """Generates the Hayat Builder static site from content.py.
 Run:  python3 _build/build.py   (from the site root). Output: the .html files beside _build/."""
-import glob, hashlib, json, os, html, datetime
+import datetime, glob, hashlib, html, json, os, re
 from content import SITE, IMG, SERVICES, PROJECTS, GALLERY_TAGS, CATEGORIES, WHY, PROCESS, POSTS
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 E = html.escape
+
+def has_content(key):
+    """False while a list in assets/js/config.js (testimonials, beforeAfter) is empty."""
+    cfg = open(os.path.join(ROOT, "assets/js/config.js")).read()
+    return not re.search(rf"^\s*{key}:\s*\[\s*\]", cfg, re.M)
+HAS_REVIEWS, HAS_COMPARE = has_content("testimonials"), has_content("beforeAfter")
+
+def finish(doc, R):
+    """Link straight to the final URLs (vercel.json has cleanUrls), and version CSS/JS because they are cached for a year."""
+    def link(m):
+        path = m[1] if m[1] != "index" else ""
+        return f'href="{R}{path}{m[2]}"' if R + path else f'href="./{m[2]}"'
+    doc = re.sub(rf'href="{re.escape(R)}([\w/-]+)\.html([?#][^"]*)?"', lambda m: link([m[0], m[1], m[2] or ""]), doc)
+    def ver(m):
+        if m[2] == "js/config.js": return m[0]  # not cached, so it can be edited without a rebuild
+        h = hashlib.sha256(open(os.path.join(ROOT, "assets", m[2]), "rb").read()).hexdigest()[:8]
+        return f'{m[1]}assets/{m[2]}?v={h}"'
+    return re.sub(rf'((?:href|src)="{re.escape(R)})assets/((?:css|js)/[\w.-]+)"', ver, doc)
 PAGES = []  # (path, priority) for the sitemap
 
 # ---------- icons (custom line icons, 24px grid) ----------
@@ -65,13 +83,6 @@ def pic(key, R, cls="", loading="lazy", alt=None, prio=False, size="half", phone
     ph = sources(phone, R, size, "(max-width: 760px)") if phone else ''
     return (f'<picture>{ph}{sources(key, R, size)}'
             f'<img{c} src="{R}assets/img/{base}.jpg" alt="{E(alt)}" width="{w}" height="{h}" loading="{loading}" decoding="async"{fp}></picture>')
-
-_V = {}
-def ver(path):
-    """Short content hash, so browsers fetch a changed file even though /assets is cached for a year."""
-    if path not in _V:
-        _V[path] = hashlib.sha1(open(os.path.join(ROOT, path), "rb").read()).hexdigest()[:8]
-    return f"{path}?v={_V[path]}"
 
 def ar():
     return '<span class="ar" aria-hidden="true">→</span>'
@@ -135,6 +146,7 @@ def header(R, cur, light=False):
 </div>'''
 
 def footer(R):
+    reviews = f'<li><a href="{R}testimonials.html">Testimonials</a></li>' if HAS_REVIEWS else ""
     svc = "".join(f'<li><a href="{R}services/{s["slug"]}.html">{E(s["name"])}</a></li>' for s in SERVICES)
     return f'''<footer class="ftr blueprint">
  <div class="wrap">
@@ -142,7 +154,7 @@ def footer(R):
   <div class="row" style="margin-bottom:56px"><a class="btn btn-gold" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}book-consultation.html">Book a Consultation</a></div>
   <div class="cols">
    <div><img class="logo" src="{R}assets/img/logo-168.webp" alt="Hayat Builder LLC logo" width="84" height="84" loading="lazy"><p>General contractor serving New Jersey with new homes, extensions, concrete work and renovations.</p><p>Licensed &amp; Insured<br>{SITE["license_full"]}</p></div>
-   <div><h2 class="fh">Company</h2><ul><li><a href="{R}about.html">About Us</a></li><li><a href="{R}projects.html">Projects</a></li><li><a href="{R}process.html">Our Process</a></li><li><a href="{R}testimonials.html">Testimonials</a></li><li><a href="{R}service-areas.html">Service Areas</a></li><li><a href="{R}blog.html">Blog &amp; Insights</a></li><li><a href="{R}client-login.html">Client Login</a></li></ul></div>
+   <div><h2 class="fh">Company</h2><ul><li><a href="{R}about.html">About Us</a></li><li><a href="{R}projects.html">Projects</a></li><li><a href="{R}process.html">Our Process</a></li>{reviews}<li><a href="{R}service-areas.html">Service Areas</a></li><li><a href="{R}blog.html">Blog &amp; Insights</a></li><li><a href="/admin">Admin Portal</a></li></ul></div>
    <div><h2 class="fh">Services</h2><ul>{svc}</ul></div>
    <div><h2 class="fh">Contact</h2><ul><li><a href="tel:{SITE["tel"]}" data-track="phone_click">{SITE["phone"]}</a></li><li><a href="mailto:{SITE["email"]}" data-track="email_click">{SITE["email"]}</a></li><li>{SITE["area"]}</li><li><a href="{R}contact.html">Contact page</a></li></ul></div>
   </div>
@@ -185,12 +197,12 @@ SPECULATION = json.dumps({"prefetch": [{"where": {"and": [{"href_matches": "/*"}
 
 def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), noindex=False, chrome=True, prio=0.6):
     depth = path.count("/")
-    R = "../" * depth
+    R = "/" if path == "404.html" else "../" * depth  # 404 is served at any depth
     canon = SITE["base_url"] + "/" + ("" if path == "index.html" else path.replace(".html", ""))
     sch = [org_schema()] + (schema or [])
     ld = "".join(f'<script type="application/ld+json">{json.dumps(s, ensure_ascii=False)}</script>' for s in sch)
     rob = '<meta name="robots" content="noindex, nofollow">' if noindex else '<meta name="robots" content="index, follow">'
-    js = "".join(f'<script src="{R}{ver("assets/js/" + s)}" defer></script>' for s in scripts)
+    js = "".join(f'<script src="{R}assets/js/{s}" defer></script>' for s in scripts)
     doc = f'''<!DOCTYPE html>
 <html lang="en" class="no-js">
 <head>
@@ -206,8 +218,8 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="{E(title)}"><meta name="twitter:description" content="{E(desc)}"><meta name="twitter:image" content="{SITE["base_url"]}/assets/img/og-image.jpg">
 <link rel="icon" type="image/png" href="{R}assets/img/favicon.png"><link rel="apple-touch-icon" href="{R}assets/img/apple-touch-icon.png"><link rel="manifest" href="{R}site.webmanifest">
 <link rel="preload" href="{R}assets/fonts/cormorant-600.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="{R}assets/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="{R}{ver("assets/css/site.css")}">
-<link rel="stylesheet" href="{R}{ver("assets/css/motion.css")}">
+<link rel="stylesheet" href="{R}assets/css/site.css">
+<link rel="stylesheet" href="{R}assets/css/motion.css">
 <script>document.documentElement.classList.replace('no-js','js');window.HB_ROOT='{R}';{'' if noindex else LOADER_HEAD}</script>
 <script type="speculationrules">{SPECULATION}</script>
 {ld}
@@ -218,16 +230,16 @@ def page(path, title, desc, body, cur="", schema=None, light=False, scripts=(), 
 {body(R) if callable(body) else body}
 </main>
 {footer(R) if chrome else ''}
-<script src="{R}{ver("assets/js/config.js")}" defer></script>
-<script src="{R}{ver("assets/js/main.js")}" defer></script>
-<script src="{R}{ver("assets/js/motion.js")}" defer></script>
+<script src="{R}assets/js/config.js" defer></script>
+<script src="{R}assets/js/main.js" defer></script>
+<script src="{R}assets/js/motion.js" defer></script>
 {js}
 </body>
 </html>
 '''
     out = os.path.join(ROOT, path)
     os.makedirs(os.path.dirname(out), exist_ok=True)
-    open(out, "w").write(doc)
+    open(out, "w").write(finish(doc, R))
     if not noindex:
         PAGES.append((path, prio))
 
@@ -440,6 +452,7 @@ NJ_SVG = '''<svg viewBox="0 0 220 401" role="img" aria-label="Map of New Jersey,
 </svg>'''
 
 def about(R):
+    # The mission wording was drafted from the company headline and is not yet confirmed by Hayat Builder.
     return phero(R, "About us", "Trusted. Experienced. <em>Local.</em>", "Hayat Builder LLC is a New Jersey general contractor specializing in home construction, extensions, concrete work and renovations.", [("Home", "index.html"), ("About Us", "about.html")], "elevation") + f'''
 <section class="on-light"><div class="wrap split">
  <div class="rv"><p class="kicker">Who we are</p><h2>A general contractor built on <em>care</em></h2>
@@ -449,7 +462,7 @@ def about(R):
 </div></section>
 <section class="ivory grain"><div class="wrap">
  <div class="split rev">
-  <div class="rv"><p class="kicker">Our mission</p><h2>Building quality homes for a <em>brighter tomorrow</em></h2><p class="lead">Our mission is to turn our clients' plans into well-built homes and spaces, delivered with honest communication and careful workmanship.</p><p class="muted" style="font-size:.85rem">Mission wording drafted from the company's existing headline; to be confirmed by Hayat Builder.</p></div>
+  <div class="rv"><p class="kicker">Our mission</p><h2>Building quality homes for a <em>brighter tomorrow</em></h2><p class="lead">Our mission is to turn our clients' plans into well-built homes and spaces, delivered with honest communication and careful workmanship.</p></div>
   <div class="rv"><h3>Our values</h3>
    <ul class="ticks"><li><span><b>Quality craftsmanship.</b> Thoughtful workmanship on every part of the job.</span></li><li><span><b>Clear communication.</b> Straightforward discussions and regular updates.</span></li><li><span><b>Attention to detail.</b> From foundations to finishes.</span></li><li><span><b>Respect for your budget and schedule.</b> Careful planning before work begins.</span></li></ul></div>
  </div>
@@ -476,8 +489,9 @@ def service_page(s):
         rel = "".join(f'<a class="pcard rv" href="{R}services/{o["slug"]}.html"><div class="im">{pic(o["img"], R, alt="", size="card")}</div><div class="bd"><h3>{E(o["name"])}</h3><p class="muted">{E(o["short"])}</p></div></a>' for o in others[:3])
         p = PROJECTS[0]
         has_proj = s["cat"] in p["tags"]
-        proj = (f'<a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(s["img2"], R, alt=IMG[s["img2"]][1])}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(p["category"])}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p></div></a>'
-                if has_proj else f'<div class="empty rv"><h3>Project photos coming soon</h3><p>Completed {E(s["name"].lower())} projects will appear here once Hayat Builder adds verified photos.</p><a class="btn btn-ghost" href="{R}projects.html">See current projects</a></div>')
+        # shown only for services with a completed project to show
+        proj = (f'<section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Related completed work</p><h2>Our projects</h2></div><div class="pcards"><a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(s["img2"], R, alt=IMG[s["img2"]][1])}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(p["category"])}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p></div></a></div></div></section>'
+                if has_proj else "")
         ben = "".join(f'<li>{E(b)}</li>' for b in s["benefits"])
         paras = "".join(f'<p>{E(t)}</p>' for t in s["body"])
         return phero(R, "Our services", E(s["h1"]), E(s["intro"]), [("Home", "index.html"), ("Services", "services.html"), (s["name"], f'services/{s["slug"]}.html')], s["img"]) + f'''
@@ -486,7 +500,7 @@ def service_page(s):
   <div class="row"><a class="btn btn-dark" href="{R}free-estimate.html?service={s["slug"]}">Get a Free Estimate {ar()}</a><a class="link" href="{R}book-consultation.html">Book a consultation {ar()}</a></div></div>
  <figure class="frame clip">{pic(s["img2"], R)}<figcaption>From a completed Hayat Builder project.</figcaption></figure>
 </div></section>
-<section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Related completed work</p><h2>Our projects</h2></div><div class="pcards">{proj}</div></div></section>
+{proj}
 <section class="on-light"><div class="wrap split" style="align-items:start">
  <div class="rv"><p class="kicker">FAQ</p><h2>Frequently asked questions</h2><p class="muted">Service area: New Jersey. <a href="{R}service-areas.html">Check your location</a>.</p></div>
  <div class="rv">{faq_block(s["faqs"])}</div>
@@ -512,36 +526,30 @@ def gallery_html(R, keys, with_tools=True):
 
 def projects_index(R):
     p = PROJECTS[0]
+    compare = '''<section class="dark"><div class="wrap split">
+ <div class="rv"><p class="kicker">Transformation studio</p><h2>Before &amp; After</h2><p class="lead">Drag to compare the same property before and after our work.</p></div>
+ <div class="rv" data-compare-slot></div>
+</div></section>
+''' if HAS_COMPARE else ""
     return phero(R, "Our projects", "Craftsmanship in <em>Every Detail</em>", "Real projects completed by Hayat Builder LLC. We only show work the company has supplied and verified.", [("Home", "index.html"), ("Projects", "projects.html")], "three_q") + f'''
 <section class="on-light"><div class="wrap">
  <div class="head rv"><p class="kicker">Projects</p><h2>Completed projects</h2></div>
- <div class="pcards"><a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(p["cover"], R)}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(" · ".join(p["tags"]))}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p><span class="link">View project {ar()}</span></div></a>
- <div class="empty rv"><h3>More projects coming soon</h3><p>Hayat Builder will add more completed projects here, each with verified photos and details.</p></div></div>
+ <div class="pcards"><a class="pcard rv" href="{R}projects/{p["slug"]}.html"><div class="im">{pic(p["cover"], R)}</div><div class="bd"><p class="meta">{E(p["location"])} · {E(" · ".join(p["tags"]))}</p><h3>{E(p["title"])}</h3><p class="muted">{E(p["summary"])}</p><span class="link">View project {ar()}</span></div></a></div>
 </div></section>
 <section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Gallery</p><h2>Project gallery</h2><p class="lead">Filter by category, search, or open any photo full screen. Swipe or use arrow keys in the viewer.</p></div>
 {gallery_html(R, list(GALLERY_TAGS))}</div></section>
-<section class="dark"><div class="wrap split">
- <div class="rv"><p class="kicker">Transformation studio</p><h2>Before &amp; After</h2><p class="lead">Drag to compare the same property before and after our work.</p></div>
- <div class="rv" data-compare-slot><div class="empty"><h3>Before-and-after photos coming soon</h3><p>Comparisons appear here once Hayat Builder adds matching before and after photos of the same property. We do not use staged or stock examples.</p></div></div>
-</div></section>
-{cta_band(R, "Have a similar project in mind?", btn="Request a Similar Project")}'''
+{compare}{cta_band(R, "Have a similar project in mind?", btn="Request a Similar Project")}'''
 
 def project_page(p):
     def body(R):
         scope = "".join(f'<li>{E(x)}</li>' for x in p["scope"])
-        pend = "".join(f'<li>{E(x)}</li>' for x in p["pending"])
         desc = "".join(f'<p>{E(t)}</p>' for t in p["description"])
         return phero(R, " · ".join(p["tags"]), E(p["title"]), E(p["summary"]), [("Home", "index.html"), ("Projects", "projects.html"), (p["title"], f'projects/{p["slug"]}.html')], p["cover"]) + f'''
 <section class="on-light"><div class="wrap split" style="align-items:start">
  <div class="rv"><p class="kicker">About this project</p><h2>Project overview</h2>{desc}</div>
- <div class="rv"><dl class="review"><dt>Location</dt><dd>{E(p["location"])}</dd><dt>Category</dt><dd>{E(p["category"])}</dd><dt>Scope of work</dt><dd><ul class="ticks" style="margin:0">{scope}</ul></dd><dt>Timeline</dt><dd>To be confirmed by Hayat Builder</dd></dl>
- <div class="notice" style="margin-top:20px"><b>Details awaiting company confirmation</b>The following will be added once Hayat Builder supplies them:<ul>{pend}</ul></div></div>
+ <div class="rv"><dl class="review"><dt>Location</dt><dd>{E(p["location"])}</dd><dt>Category</dt><dd>{E(p["category"])}</dd><dt>Scope of work</dt><dd><ul class="ticks" style="margin:0">{scope}</ul></dd></dl></div>
 </div></section>
 <section class="ivory grain"><div class="wrap"><div class="head rv"><p class="kicker">Completed project gallery</p><h2>Photographs</h2></div>{gallery_html(R, p["gallery"], False)}</div></section>
-<section class="on-light"><div class="wrap split">
- <div class="rv"><p class="kicker">Before &amp; after</p><h2>Progress and before photos</h2></div>
- <div class="empty rv"><h3>Coming soon</h3><p>Before, progress and video content for this project will appear here when supplied.</p></div>
-</div></section>
 {cta_band(R, "Request a Similar Project", "Planning a new home, driveway or walkway? Tell us about it.", "Request a Similar Project", "free-estimate.html?service=new-house-construction")}'''
     page(f'projects/{p["slug"]}.html', f'{p["title"]}, {p["location"]} | Hayat Builder LLC Projects', p["summary"], body, "projects.html",
          schema=[crumbs_schema([("Home", ""), ("Projects", "projects"), (p["title"], "projects/" + p["slug"])])], prio=0.7)
@@ -556,10 +564,13 @@ def process(R):
 {cta_band(R, "Start with a free consultation", btn="Book a Consultation", href="book-consultation.html")}'''
 
 def testimonials(R):
+    if not HAS_REVIEWS:  # nothing links here until config.js has reviews
+        return phero(R, "Client feedback", "Worked <em>with us?</em>", "We would love to hear about your experience with Hayat Builder.", [("Home", "index.html"), ("Client feedback", "testimonials.html")]) + f'''
+<section class="on-light"><div class="wrap prose"><h2>Share your feedback</h2><p>Tell us how your project went. We only publish genuine reviews, and only with the customer's permission.</p><a class="btn btn-dark" href="mailto:{SITE["email"]}?subject=My%20Hayat%20Builder%20review">Email your feedback</a></div></section>
+{cta_band(R)}'''
     return phero(R, "Testimonials", "What our clients <em>say</em>", "Genuine reviews from Hayat Builder customers, published with their permission.", [("Home", "index.html"), ("Testimonials", "testimonials.html")]) + f'''
 <section class="on-light"><div class="wrap">
  <div data-testimonials></div>
- <div class="empty rv" data-tempty><h3>Customer reviews coming soon</h3><p>We only publish genuine reviews from real customers, with their permission. Reviews will appear here once they have been added by Hayat Builder.</p><p>Worked with us? We would love to hear about your experience.</p><a class="btn btn-ghost" href="mailto:{SITE["email"]}?subject=My%20Hayat%20Builder%20review">Email your feedback</a></div>
 </div></section>
 {cta_band(R)}'''
 
@@ -567,13 +578,13 @@ def areas(R):
     return phero(R, "Service areas", "Serving <em>New Jersey</em>", "Hayat Builder LLC provides residential and commercial construction services in New Jersey.", [("Home", "index.html"), ("Service Areas", "service-areas.html")]) + f'''
 <section class="sage"><div class="wrap njmap">
  <div class="rv"><p class="kicker">Check your location</p><h2>Do you serve my area?</h2>
-  <p class="lead">Enter your town or ZIP code. We will tell you whether it is in New Jersey; the team confirms availability for your exact location when you request an estimate.</p>
-  <form class="form" data-area style="grid-template-columns:1fr auto;align-items:end" novalidate><div class="f"><label for="area-q">Town or ZIP code</label><input id="area-q" name="q" autocomplete="postal-code" required></div><button class="btn btn-dark" type="submit">Check</button></form>
-  <div class="status" data-area-out hidden aria-live="polite"></div></div>
+  <p class="lead">Enter your town or ZIP code. We check it against every New Jersey municipality and ZIP code; the team confirms availability for your exact location when you request an estimate.</p>
+  <form class="form" data-area style="grid-template-columns:1fr auto;align-items:end" novalidate><div class="f"><label for="area-q">Town or ZIP code</label><input id="area-q" name="q" list="area-towns" autocomplete="off" aria-describedby="area-out" required><datalist id="area-towns"></datalist></div><button class="btn btn-dark" type="submit">Check</button></form>
+  <div role="status"><div class="status" id="area-out" data-area-out hidden></div></div></div>
  <div class="rv">{NJ_SVG}</div>
 </div></section>
 <section class="on-light"><div class="wrap split">
- <div class="rv"><p class="kicker">Towns and counties</p><h2>Confirmed locations</h2><p class="lead">Specific towns and counties will be listed here once Hayat Builder confirms them. Until then, contact us to check your location.</p></div>
+ <div class="rv"><p class="kicker">Your project</p><h2>Tell us where you're building</h2><p class="lead">Send us the location and a few details, and we will confirm availability and talk through your project.</p></div>
  <div class="rv"><a class="btn btn-dark" href="{R}free-estimate.html">Request a Free Estimate {ar()}</a></div>
 </div></section>'''
 
@@ -628,18 +639,18 @@ def estimate(R):
  <div class="top"><div><p class="kicker" style="margin:0">Step <span data-sn>1</span> of 10</p><b data-st style="font:600 1.3rem var(--serif)">Service</b></div><a class="link" href="{R}contact.html">Quick contact instead {ar()}</a></div>
  <div class="bar" aria-hidden="true"><i></i></div>
  <div class="body">
-  <fieldset class="step on" data-title="Service"><legend><h2 class="h3">Which service do you need?</h2></legend><div class="opts">{svc_opts}</div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Property"><legend><h2 class="h3">What type of property?</h2></legend><div class="opts">{opts("property", [("Residential", "Home, multi-family or residential lot"), ("Commercial", "Business or commercial property")])}</div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Location"><legend><h2 class="h3">Where is the project?</h2></legend><div class="form" style="margin-top:20px"><div class="f full"><label for="e-addr">Town or street address *</label><input id="e-addr" name="location" autocomplete="street-address" required></div><div class="f"><label for="e-zip">ZIP code *</label><input id="e-zip" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{{5}}" required><p class="hint">New Jersey ZIP codes start with 07 or 08.</p></div></div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Size"><legend><h2 class="h3">Approximate project size</h2></legend><div class="opts">{opts("size", [("Small", "e.g. a walkway or small repair"), ("Medium", "e.g. a driveway or single room"), ("Large", "e.g. an extension or addition"), ("Major", "e.g. a new house"), ("Not sure", "")])}</div><div class="f" style="margin-top:18px"><label for="e-sqft">Approximate area (optional)</label><input id="e-sqft" name="area" placeholder="e.g. 600 sq ft"></div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Budget"><legend><h2 class="h3">Preferred budget range</h2></legend><p class="muted">This is your preference only and helps us plan the conversation. It is not a quote.</p><div class="opts">{opts("budget", [("Under $10,000", ""), ("$10,000 – $50,000", ""), ("$50,000 – $150,000", ""), ("$150,000 – $500,000", ""), ("Over $500,000", ""), ("Not sure yet", "")])}</div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Timeline"><legend><h2 class="h3">When would you like to start?</h2></legend><div class="opts">{opts("timeline", [("As soon as possible", ""), ("Within 1–3 months", ""), ("Within 3–6 months", ""), ("6+ months", ""), ("Just planning", "")])}</div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Photos & plans"><legend><h2 class="h3">Add photos or plans (optional)</h2></legend><div class="f" style="margin-top:20px"><label for="e-files">Upload files</label><input id="e-files" type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,application/pdf"><p class="hint">JPG, PNG, WebP or PDF. Up to 5 files, 10 MB each.</p><ul class="files" data-files></ul></div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Requirements"><legend><h2 class="h3">Tell us about the project</h2></legend><div class="f" style="margin-top:20px"><label for="e-req">Project requirements *</label><textarea id="e-req" name="details" required minlength="10" placeholder="What would you like built or changed?"></textarea></div><p class="err" data-err></p></fieldset>
-  <fieldset class="step" data-title="Contact"><legend><h2 class="h3">Your contact details</h2></legend><div class="form" style="margin-top:20px"><div class="f full"><label for="e-name">Full name *</label><input id="e-name" name="name" autocomplete="name" required></div><div class="f"><label for="e-phone">Phone *</label><input id="e-phone" name="phone" type="tel" autocomplete="tel" required></div><div class="f"><label for="e-email">Email *</label><input id="e-email" name="email" type="email" autocomplete="email" required></div></div><input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="err" data-err></p></fieldset>
+  <fieldset class="step on" data-title="Service"><legend><h2 class="h3">Which service do you need?</h2></legend><div class="opts">{svc_opts}</div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Property"><legend><h2 class="h3">What type of property?</h2></legend><div class="opts">{opts("property", [("Residential", "Home, multi-family or residential lot"), ("Commercial", "Business or commercial property")])}</div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Location"><legend><h2 class="h3">Where is the project?</h2></legend><div class="form" style="margin-top:20px"><div class="f full"><label for="e-addr">Town or street address *</label><input id="e-addr" name="location" autocomplete="street-address" required></div><div class="f"><label for="e-zip">ZIP code *</label><input id="e-zip" name="zip" inputmode="numeric" autocomplete="postal-code" pattern="[0-9]{{5}}" required><p class="hint">New Jersey ZIP codes start with 07 or 08.</p></div></div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Size"><legend><h2 class="h3">Approximate project size</h2></legend><div class="opts">{opts("size", [("Small", "e.g. a walkway or small repair"), ("Medium", "e.g. a driveway or single room"), ("Large", "e.g. an extension or addition"), ("Major", "e.g. a new house"), ("Not sure", "")])}</div><div class="f" style="margin-top:18px"><label for="e-sqft">Approximate area (optional)</label><input id="e-sqft" name="area" placeholder="e.g. 600 sq ft"></div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Budget"><legend><h2 class="h3">Preferred budget range</h2></legend><p class="muted">This is your preference only and helps us plan the conversation. It is not a quote.</p><div class="opts">{opts("budget", [("Under $10,000", ""), ("$10,000 – $50,000", ""), ("$50,000 – $150,000", ""), ("$150,000 – $500,000", ""), ("Over $500,000", ""), ("Not sure yet", "")])}</div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Timeline"><legend><h2 class="h3">When would you like to start?</h2></legend><div class="opts">{opts("timeline", [("As soon as possible", ""), ("Within 1–3 months", ""), ("Within 3–6 months", ""), ("6+ months", ""), ("Just planning", "")])}</div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Photos & plans"><legend><h2 class="h3">Add photos or plans (optional)</h2></legend><div class="f" style="margin-top:20px"><label for="e-files">Upload files</label><input id="e-files" type="file" name="files" multiple accept="image/jpeg,image/png,image/webp,application/pdf"><p class="hint">JPG, PNG, WebP or PDF. Up to 5 files, 10 MB each.</p><ul class="files" data-files></ul></div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Requirements"><legend><h2 class="h3">Tell us about the project</h2></legend><div class="f" style="margin-top:20px"><label for="e-req">Project requirements *</label><textarea id="e-req" name="details" required minlength="10" placeholder="What would you like built or changed?"></textarea></div><p class="err" data-err role="alert"></p></fieldset>
+  <fieldset class="step" data-title="Contact"><legend><h2 class="h3">Your contact details</h2></legend><div class="form" style="margin-top:20px"><div class="f full"><label for="e-name">Full name *</label><input id="e-name" name="name" autocomplete="name" required></div><div class="f"><label for="e-phone">Phone *</label><input id="e-phone" name="phone" type="tel" autocomplete="tel" required></div><div class="f"><label for="e-email">Email *</label><input id="e-email" name="email" type="email" autocomplete="email" required></div></div><input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true"><p class="err" data-err role="alert"></p></fieldset>
   <fieldset class="step" data-title="Review"><legend><h2 class="h3">Review and submit</h2></legend><dl class="review" data-review></dl>
    <label class="check" style="margin-top:20px"><input id="e-consent" type="checkbox" name="consent" required><span>I agree that Hayat Builder LLC may use these details to respond to my request, as described in the <a href="{R}privacy-policy.html">Privacy Policy</a>. *</span></label>
-   <p class="notice" style="margin-top:18px"><b>Not a quotation</b>Budget ranges are your preferences. Any estimate from Hayat Builder is non-binding and subject to a professional assessment of your project.</p><p class="err" data-err></p></fieldset>
+   <p class="notice" style="margin-top:18px"><b>Not a quotation</b>Budget ranges are your preferences. Any estimate from Hayat Builder is non-binding and subject to a professional assessment of your project.</p><p class="err" data-err role="alert"></p></fieldset>
   <div class="step" data-done tabindex="-1"></div>
  </div>
  <div class="nav"><button class="btn btn-ghost" type="button" data-back>← Back</button><button class="btn btn-dark" type="button" data-next>Next {ar()}</button></div>
@@ -652,11 +663,11 @@ def booking(R):
     return phero(R, "Consultation booking", "Book a <em>Consultation</em>", "Choose a consultation type and a preferred time. All times are Eastern Time (America/New_York).", [("Home", "index.html"), ("Book a Consultation", "book-consultation.html")]) + f'''
 <section class="ivory grain"><div class="wrap">
 <form data-booking novalidate>
- <div class="notice" data-book-mode><b>Requesting a time</b>Hayat Builder confirms every appointment by phone or email. Your chosen time is a request until it is confirmed.</div>
+ <div class="notice" data-book-mode><b>Requesting a time</b>Hayat Builder confirms every appointment by phone or email. Your chosen time is a request, not a booking, until it is confirmed.</div>
  <fieldset style="border:0;padding:0;margin:0 0 30px"><legend><h2 style="font-size:2rem">1. Consultation type</h2></legend><div class="opts">{t}</div></fieldset>
  <h2 style="font-size:2rem">2. Date and time</h2>
  <div class="book">
-  <div class="cal" data-cal><div class="mh"><button type="button" data-m="-1" aria-label="Previous month">←</button><b data-mt></b><button type="button" data-m="1" aria-label="Next month">→</button></div><div class="dows" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="days" role="group" aria-label="Choose a date"></div></div>
+  <div class="cal" data-cal><div class="mh"><button type="button" data-m="-1" aria-label="Previous month">←</button><b data-mt aria-live="polite"></b><button type="button" data-m="1" aria-label="Next month">→</button></div><div class="dows" aria-hidden="true"><span>Sun</span><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span><span>Sat</span></div><div class="days" role="group" aria-label="Choose a date"></div><p class="tz" data-closed></p></div>
   <div><h3 data-sel>Select a date</h3><div class="slots" role="group" aria-label="Choose a time"></div><p class="tz">Times shown in Eastern Time (America/New_York). <span data-localtz></span></p></div>
  </div>
  <h2 style="font-size:2rem;margin-top:40px">3. Your details</h2>
@@ -668,7 +679,7 @@ def booking(R):
   <div class="f full"><label for="b-details">Project details</label><textarea id="b-details" name="details"></textarea></div>
   <input class="hp" type="text" name="company_website" tabindex="-1" autocomplete="off" aria-hidden="true">
   <label class="check full"><input id="b-consent" type="checkbox" name="consent" required><span>I agree to the <a href="{R}privacy-policy.html">Privacy Policy</a>. *</span></label>
-  <div class="full"><button class="btn btn-dark" type="submit">Request this appointment {ar()}</button></div>
+  <div class="full"><button class="btn btn-dark" type="submit">Request this time {ar()}</button></div>
   <div class="full" data-out aria-live="polite"></div>
  </div>
  <p class="muted" style="margin-top:20px;font-size:.9rem">Need to reschedule or cancel? Call {SITE["phone"]} or email {SITE["email"]} with your booking reference.</p>
@@ -691,6 +702,35 @@ def login(R):
   <p class="muted" style="margin-top:28px;font-size:.9rem">Want to see the portal layout? <a href="{R}client-dashboard.html">Open the dashboard preview</a> (sample data).</p>
  </div></div>
 </div>'''
+
+def admin_portal(R):
+    return f'''<style>.hdr.light:not(.solid){{background:var(--paper)}}</style>
+<div class="auth">
+ <div class="side">{pic("front_wide", R, loading="eager", alt="")}<div><p class="kicker">Admin portal</p><h1 style="font-size:clamp(2.2rem,4vw,3.4rem)">Manage your site, <em>securely</em></h1><p>For Hayat Builder staff only.</p></div></div>
+ <div class="main"><div>
+  <h2>Admin sign in</h2>
+  <form class="form" method="post" action="/api/admin-login" style="grid-template-columns:1fr">
+   <div data-msg role="alert"></div>
+   <div class="f"><label for="a-user">Username</label><input id="a-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+   <div class="f"><label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="current-password" required></div>
+   <button class="btn btn-dark" type="submit">Sign in {ar()}</button>
+  </form>
+ </div></div>
+</div>
+<script>
+(() => {{
+  const q = new URLSearchParams(location.search), text = {{
+    login: 'That username and password did not match. Check them and try again.',
+    wait: 'Too many attempts. Wait 15 minutes, then try again.',
+    setup: 'Admin sign-in is not set up on this deployment yet.',
+  }}[q.get('error')] || (q.has('signedout') ? 'You are signed out.' : '');
+  if (!text) return;
+  const box = document.createElement('div');
+  box.className = 'status' + (q.has('error') ? ' bad' : ''); box.style.marginTop = 0; box.textContent = text;
+  document.querySelector('[data-msg]').append(box);
+  history.replaceState(null, '', location.pathname);
+}})();
+</script>'''
 
 def dash_client(R):
     return f'''<div class="dash">
@@ -717,9 +757,10 @@ def dash_admin(R):
     return f'''<div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
  <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Estimate enquiries &amp; leads</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button>
+ <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
- <div class="demo" data-demo><b>Preview with sample data.</b> Sign-in, roles and saving require the secure backend (Supabase). Changes here are not saved anywhere and reset on reload.</div>
+ <div class="demo" data-demo><b>Sample data.</b> The leads shown here are examples. Changes are not saved until the database (Supabase) is connected.</div>
  <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
  <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Estimate enquiries &amp; leads</h2>
   <div class="panel"><div class="gal-tools"><label class="search"><span class="sr">Search leads</span><input type="search" placeholder="Search name, service, reference" data-lsearch></label><div class="f" style="min-width:220px"><label class="sr" for="lf">Status</label><select id="lf" data-lfilter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
@@ -766,16 +807,19 @@ def build():
     page("projects.html", "Projects & Gallery | Hayat Builder LLC, New Jersey", "Completed construction projects by Hayat Builder LLC in New Jersey, with a filterable photo gallery.", projects_index, "projects.html", prio=0.8)
     for p in PROJECTS: project_page(p)
     page("process.html", "Our Construction Process | Hayat Builder LLC", "Consultation, planning, construction and final handover: how Hayat Builder LLC runs your project.", process, "process.html", prio=0.7)
-    page("testimonials.html", "Client Testimonials | Hayat Builder LLC", "Genuine reviews from Hayat Builder LLC customers in New Jersey.", testimonials, "testimonials.html", prio=0.5)
-    page("service-areas.html", "Service Areas in New Jersey | Hayat Builder LLC", "Hayat Builder LLC serves residential and commercial clients in New Jersey. Check your location.", areas, "service-areas.html", prio=0.7)
+    page("testimonials.html", "Client Testimonials | Hayat Builder LLC", "Genuine reviews from Hayat Builder LLC customers in New Jersey.", testimonials, "testimonials.html", noindex=not HAS_REVIEWS, prio=0.5)
+    page("service-areas.html", "Service Areas in New Jersey | Hayat Builder LLC", "Hayat Builder LLC serves residential and commercial clients in New Jersey. Check your location.", areas, "service-areas.html", scripts=("nj-places.js",), prio=0.7)
     page("blog.html", "Blog & Insights | Hayat Builder LLC", "Practical construction guidance for New Jersey homeowners.", blog, "blog.html", prio=0.6)
     for p in POSTS: post_page(p)
     page("contact.html", "Contact Hayat Builder LLC | (732) 642-9879", "Call (732) 642-9879 or email info@hayatbuilderllc.com. New Jersey general contractor, licensed & insured.", contact, "contact.html", scripts=("forms.js",), prio=0.9)
-    page("free-estimate.html", "Request a Free Estimate | Hayat Builder LLC", "Request a free, no-obligation construction estimate in New Jersey using our step-by-step estimate builder.", estimate, "free-estimate.html", scripts=("forms.js",), prio=0.9)
-    page("book-consultation.html", "Book a Consultation | Hayat Builder LLC", "Request a consultation with Hayat Builder LLC. All times in Eastern Time.", booking, "book-consultation.html", scripts=("forms.js",), prio=0.8)
+    page("free-estimate.html", "Request a Free Estimate | Hayat Builder LLC", "Request a free, no-obligation construction estimate in New Jersey using our step-by-step estimate builder.", estimate, "free-estimate.html", scripts=("nj-places.js", "forms.js"), prio=0.9)
+    page("book-consultation.html", "Book a Consultation | Hayat Builder LLC", "Request a consultation with Hayat Builder LLC. All times in Eastern Time.", booking, "book-consultation.html", scripts=("nj-places.js", "forms.js"), prio=0.8)
     page("client-login.html", "Client Login | Hayat Builder LLC", "Sign in to the Hayat Builder client portal.", login, "client-login.html", scripts=("portal.js",), noindex=True, light=True)
     page("client-dashboard.html", "Client Dashboard | Hayat Builder LLC", "Hayat Builder client project dashboard.", dash_client, "client-login.html", scripts=("portal.js",), noindex=True)
     page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js",), noindex=True)
+    # Never leave the admin page in the site root, where it would be public: api/admin.js serves it after sign-in.
+    os.replace(os.path.join(ROOT, "admin.html"), os.path.join(ROOT, "api/_admin.html"))
+    page("admin-portal.html", "Admin Portal | Hayat Builder LLC", "Sign in to the Hayat Builder admin panel.", admin_portal, "", noindex=True, light=True)
     page("privacy-policy.html", "Privacy Policy | Hayat Builder LLC", "How Hayat Builder LLC collects and uses personal information.", legal("privacy"), "", prio=0.3)
     page("terms-of-use.html", "Terms of Use | Hayat Builder LLC", "Terms for using the Hayat Builder LLC website.", legal("terms"), "", prio=0.3)
     page("404.html", "Page Not Found | Hayat Builder LLC", "The page you are looking for could not be found.", notfound, "", noindex=True)
@@ -783,7 +827,7 @@ def build():
     # sitemap + robots
     sm = "".join(f'<url><loc>{SITE["base_url"]}/{"" if p=="index.html" else p.replace(".html","")}</loc><priority>{pr:.1f}</priority></url>' for p, pr in PAGES)
     open(os.path.join(ROOT, "sitemap.xml"), "w").write(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>\n')
-    open(os.path.join(ROOT, "robots.txt"), "w").write(f'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /client-dashboard\nDisallow: /client-login\n\nSitemap: {SITE["base_url"]}/sitemap.xml\n')
+    open(os.path.join(ROOT, "robots.txt"), "w").write(f'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /client-dashboard\nDisallow: /client-login\n\nSitemap: {SITE["base_url"]}/sitemap.xml\n')
     print("built", len(PAGES), "indexed pages")
 
 if __name__ == "__main__":
