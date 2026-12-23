@@ -116,7 +116,7 @@ def footer(R):
   <div class="row" style="margin-bottom:56px"><a class="btn btn-gold" href="{R}free-estimate.html">Get a Free Estimate {ar()}</a><a class="btn btn-line" href="{R}book-consultation.html">Book a Consultation</a></div>
   <div class="cols">
    <div><img class="logo" src="{R}assets/img/logo.webp" alt="Hayat Builder LLC logo" width="84" height="84" loading="lazy"><p>General contractor serving New Jersey with new homes, extensions, concrete work and renovations.</p><p>Licensed &amp; Insured<br>{SITE["license_full"]}</p></div>
-   <div><h2 class="fh">Company</h2><ul><li><a href="{R}about.html">About Us</a></li><li><a href="{R}projects.html">Projects</a></li><li><a href="{R}process.html">Our Process</a></li><li><a href="{R}testimonials.html">Testimonials</a></li><li><a href="{R}service-areas.html">Service Areas</a></li><li><a href="{R}blog.html">Blog &amp; Insights</a></li><li><a href="{R}client-login.html">Client Login</a></li></ul></div>
+   <div><h2 class="fh">Company</h2><ul><li><a href="{R}about.html">About Us</a></li><li><a href="{R}projects.html">Projects</a></li><li><a href="{R}process.html">Our Process</a></li><li><a href="{R}testimonials.html">Testimonials</a></li><li><a href="{R}service-areas.html">Service Areas</a></li><li><a href="{R}blog.html">Blog &amp; Insights</a></li><li><a href="/admin">Admin Portal</a></li></ul></div>
    <div><h2 class="fh">Services</h2><ul>{svc}</ul></div>
    <div><h2 class="fh">Contact</h2><ul><li><a href="tel:{SITE["tel"]}" data-track="phone_click">{SITE["phone"]}</a></li><li><a href="mailto:{SITE["email"]}" data-track="email_click">{SITE["email"]}</a></li><li>{SITE["area"]}</li><li><a href="{R}contact.html">Contact page</a></li></ul></div>
   </div>
@@ -615,6 +615,35 @@ def login(R):
  </div></div>
 </div>'''
 
+def admin_portal(R):
+    return f'''<style>.hdr.light:not(.solid){{background:var(--paper)}}</style>
+<div class="auth">
+ <div class="side">{pic("front_wide", R, loading="eager", alt="")}<div><p class="kicker">Admin portal</p><h1 style="font-size:clamp(2.2rem,4vw,3.4rem)">Manage your site, <em>securely</em></h1><p>For Hayat Builder staff only.</p></div></div>
+ <div class="main"><div>
+  <h2>Admin sign in</h2>
+  <form class="form" method="post" action="/api/admin-login" style="grid-template-columns:1fr">
+   <div data-msg role="alert"></div>
+   <div class="f"><label for="a-user">Username</label><input id="a-user" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+   <div class="f"><label for="a-pass">Password</label><input id="a-pass" name="password" type="password" autocomplete="current-password" required></div>
+   <button class="btn btn-dark" type="submit">Sign in {ar()}</button>
+  </form>
+ </div></div>
+</div>
+<script>
+(() => {{
+  const q = new URLSearchParams(location.search), text = {{
+    login: 'That username and password did not match. Check them and try again.',
+    wait: 'Too many attempts. Wait 15 minutes, then try again.',
+    setup: 'Admin sign-in is not set up on this deployment yet.',
+  }}[q.get('error')] || (q.has('signedout') ? 'You are signed out.' : '');
+  if (!text) return;
+  const box = document.createElement('div');
+  box.className = 'status' + (q.has('error') ? ' bad' : ''); box.style.marginTop = 0; box.textContent = text;
+  document.querySelector('[data-msg]').append(box);
+  history.replaceState(null, '', location.pathname);
+}})();
+</script>'''
+
 def dash_client(R):
     return f'''<div class="dash">
 <aside aria-label="Portal sections"><h4>Client portal</h4><a class="cur" href="#overview">Overview</a><a href="#timeline">Timeline</a><a href="#updates">Updates</a><a href="#photos">Photos</a><a href="#docs">Documents</a><a href="#messages">Messages</a><a href="#appointments">Appointments</a><button type="button" data-signout>Sign out</button></aside>
@@ -640,9 +669,10 @@ def dash_admin(R):
     return f'''<div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
  <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Estimate enquiries &amp; leads</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button>
+ <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
- <div class="demo" data-demo><b>Preview with sample data.</b> Sign-in, roles and saving require the secure backend (Supabase). Changes here are not saved anywhere and reset on reload.</div>
+ <div class="demo" data-demo><b>Sample data.</b> The leads shown here are examples. Changes are not saved until the database (Supabase) is connected.</div>
  <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
  <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Estimate enquiries &amp; leads</h2>
   <div class="panel"><div class="gal-tools"><label class="search"><span class="sr">Search leads</span><input type="search" placeholder="Search name, service, reference" data-lsearch></label><div class="f" style="min-width:220px"><label class="sr" for="lf">Status</label><select id="lf" data-lfilter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
@@ -699,6 +729,9 @@ def build():
     page("client-login.html", "Client Login | Hayat Builder LLC", "Sign in to the Hayat Builder client portal.", login, "client-login.html", scripts=("portal.js",), noindex=True, light=True)
     page("client-dashboard.html", "Client Dashboard | Hayat Builder LLC", "Hayat Builder client project dashboard.", dash_client, "client-login.html", scripts=("portal.js",), noindex=True)
     page("admin.html", "Admin Dashboard | Hayat Builder LLC", "Hayat Builder administration.", dash_admin, "", scripts=("portal.js",), noindex=True)
+    # Never leave the admin page in the site root, where it would be public: api/admin.js serves it after sign-in.
+    os.replace(os.path.join(ROOT, "admin.html"), os.path.join(ROOT, "api/_admin.html"))
+    page("admin-portal.html", "Admin Portal | Hayat Builder LLC", "Sign in to the Hayat Builder admin panel.", admin_portal, "", noindex=True, light=True)
     page("privacy-policy.html", "Privacy Policy | Hayat Builder LLC", "How Hayat Builder LLC collects and uses personal information.", legal("privacy"), "", prio=0.3)
     page("terms-of-use.html", "Terms of Use | Hayat Builder LLC", "Terms for using the Hayat Builder LLC website.", legal("terms"), "", prio=0.3)
     page("404.html", "Page Not Found | Hayat Builder LLC", "The page you are looking for could not be found.", notfound, "", noindex=True)
@@ -706,7 +739,7 @@ def build():
     # sitemap + robots
     sm = "".join(f'<url><loc>{SITE["base_url"]}/{"" if p=="index.html" else p.replace(".html","")}</loc><priority>{pr:.1f}</priority></url>' for p, pr in PAGES)
     open(os.path.join(ROOT, "sitemap.xml"), "w").write(f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{sm}</urlset>\n')
-    open(os.path.join(ROOT, "robots.txt"), "w").write(f'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /client-dashboard\nDisallow: /client-login\n\nSitemap: {SITE["base_url"]}/sitemap.xml\n')
+    open(os.path.join(ROOT, "robots.txt"), "w").write(f'User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /client-dashboard\nDisallow: /client-login\n\nSitemap: {SITE["base_url"]}/sitemap.xml\n')
     print("built", len(PAGES), "indexed pages")
 
 if __name__ == "__main__":

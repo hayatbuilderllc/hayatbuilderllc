@@ -8,7 +8,7 @@ No framework or build step is needed to serve it; Python 3 is only needed to reg
 index.html, about.html, services.html, services/*.html, projects.html, projects/*.html,
 process.html, testimonials.html, service-areas.html, blog.html, blog/*.html, contact.html,
 free-estimate.html, book-consultation.html, client-login.html, client-dashboard.html,
-admin.html, privacy-policy.html, terms-of-use.html, 404.html
+admin-portal.html, privacy-policy.html, terms-of-use.html, 404.html
 assets/css/site.css     design system (colours, type, components, motion, reduced-motion)
 assets/js/config.js     public settings: form endpoint, Supabase public keys, analytics IDs, hours, reviews
 assets/js/main.js       navigation, mega menu, mobile menu, reveals, gallery + lightbox, helper, consent
@@ -21,6 +21,7 @@ assets/img/             original Hayat Builder logo and project photos (JPG + We
 _build/content.py       ALL company facts, services, projects, FAQs, articles (edit here)
 _build/build.py         page templates; run to regenerate every .html, sitemap.xml and robots.txt
 api/enquiries.js        Vercel function: stores forms in Supabase, uploads files, emails via Resend
+api/admin*.js           admin sign-in, sign-out and the protected /admin page (HTML in api/_admin.html)
 supabase/migrations/    database schema, indexes, row-level security, storage buckets, audit log
 vercel.json             clean URLs, caching, security headers, redirects
 ```
@@ -38,6 +39,11 @@ Those sections stay hidden or show a "coming soon" state while the lists are emp
 2. Import into Vercel as a preview deployment. No build command; output directory is the root.
 3. Set the production domain in `_build/content.py` (`base_url`, currently assumed `https://hayatbuilderllc.com`), rebuild, redeploy.
 4. Submit `sitemap.xml` in Google Search Console.
+
+## Admin panel
+`/admin` is served by `api/admin.js` only to a signed-in browser; everyone else is sent to `/admin-portal`.
+Set `ADMIN_USERNAME`, `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` in Vercel, then redeploy. Without them nobody can sign in.
+Never put an `admin.html` in the site root (`.vercelignore` blocks it as a safeguard).
 
 ## Turn on the backend
 1. Create a Supabase project (staging first). Apply `supabase/migrations/*.sql`.

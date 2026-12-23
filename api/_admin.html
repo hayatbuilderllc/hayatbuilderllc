@@ -46,9 +46,10 @@
 <div class="dash">
 <aside aria-label="Admin sections"><h4>Admin</h4>
  <button type="button" class="cur" data-tab="overview">Overview</button><button type="button" data-tab="leads">Estimate enquiries &amp; leads</button><button type="button" data-tab="bookings">Bookings</button><button type="button" data-tab="projects">Projects &amp; progress</button><button type="button" data-tab="content">Gallery, testimonials &amp; blog</button><button type="button" data-tab="users">Clients &amp; roles</button><button type="button" data-tab="settings">Settings</button>
+ <form method="post" action="/api/admin-logout"><button type="submit">Sign out</button></form>
 </aside>
 <main>
- <div class="demo" data-demo><b>Preview with sample data.</b> Sign-in, roles and saving require the secure backend (Supabase). Changes here are not saved anywhere and reset on reload.</div>
+ <div class="demo" data-demo><b>Sample data.</b> The leads shown here are examples. Changes are not saved until the database (Supabase) is connected.</div>
  <section data-panel="overview" style="padding:0"><h1 style="font-size:2.4rem">Website overview</h1><div class="kpis" data-kpis></div><div class="panel"><h3>Pipeline by status</h3><div data-pipeline></div></div></section>
  <section data-panel="leads" style="padding:0" hidden><h2 style="font-size:2.4rem">Estimate enquiries &amp; leads</h2>
   <div class="panel"><div class="gal-tools"><label class="search"><span class="sr">Search leads</span><input type="search" placeholder="Search name, service, reference" data-lsearch></label><div class="f" style="min-width:220px"><label class="sr" for="lf">Status</label><select id="lf" data-lfilter><option value="">All statuses</option></select></div><button class="btn btn-ghost" type="button" data-export>Copy CSV</button></div>
@@ -66,7 +67,7 @@
   <div class="row" style="margin-bottom:56px"><a class="btn btn-gold" href="free-estimate.html">Get a Free Estimate <span class="ar" aria-hidden="true">→</span></a><a class="btn btn-line" href="book-consultation.html">Book a Consultation</a></div>
   <div class="cols">
    <div><img class="logo" src="assets/img/logo.webp" alt="Hayat Builder LLC logo" width="84" height="84" loading="lazy"><p>General contractor serving New Jersey with new homes, extensions, concrete work and renovations.</p><p>Licensed &amp; Insured<br>NJ License #13VH13817900</p></div>
-   <div><h2 class="fh">Company</h2><ul><li><a href="about.html">About Us</a></li><li><a href="projects.html">Projects</a></li><li><a href="process.html">Our Process</a></li><li><a href="testimonials.html">Testimonials</a></li><li><a href="service-areas.html">Service Areas</a></li><li><a href="blog.html">Blog &amp; Insights</a></li><li><a href="client-login.html">Client Login</a></li></ul></div>
+   <div><h2 class="fh">Company</h2><ul><li><a href="about.html">About Us</a></li><li><a href="projects.html">Projects</a></li><li><a href="process.html">Our Process</a></li><li><a href="testimonials.html">Testimonials</a></li><li><a href="service-areas.html">Service Areas</a></li><li><a href="blog.html">Blog &amp; Insights</a></li><li><a href="/admin">Admin Portal</a></li></ul></div>
    <div><h2 class="fh">Services</h2><ul><li><a href="services/new-house-construction.html">New House Construction</a></li><li><a href="services/extensions.html">Extensions</a></li><li><a href="services/concrete-driveways.html">Concrete Driveways</a></li><li><a href="services/sidewalk-installation.html">Sidewalk Installation</a></li><li><a href="services/renovations-additions.html">Renovations &amp; Additions</a></li></ul></div>
    <div><h2 class="fh">Contact</h2><ul><li><a href="tel:+17326429879" data-track="phone_click">(732) 642-9879</a></li><li><a href="mailto:info@hayatbuilderllc.com" data-track="email_click">info@hayatbuilderllc.com</a></li><li>New Jersey, USA</li><li><a href="contact.html">Contact page</a></li></ul></div>
   </div>
