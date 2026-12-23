@@ -17,7 +17,7 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 | Mega menu | Opens on click and hover, closes on Escape and outside click |
 | Mobile menu | Opens, traps focus, closes on Escape |
 | Blueprint-to-Reality | Scrubs forward and back with scroll, ends on a real project photo labelled as such; static fallback for reduced motion |
-| 3D explorer | Loads only on click, rotate / zoom / reset, 6 hotspots link to service pages |
+| 3D explorer | Loads only on click, rotate / zoom / reset, each of the 6 hotspots moves the camera to its part and links to its service page; an up or down swipe on a phone still scrolls the page |
 | Client login without backend | Clear "not connected" message; password reset explains the same |
 | Admin preview | Status filter, search, status change (labelled not saved), Copy CSV |
 | Database migration | Parses as valid PostgreSQL (93 statements) |
