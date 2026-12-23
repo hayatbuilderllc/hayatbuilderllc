@@ -237,3 +237,10 @@ main:has(.cta-band)+.ftr .big,main:has(.cta-band)+.ftr .big+.row,main:has(.auth,
   .mbar a:not(.e),.mbar button{flex-direction:row;gap:8px;font-size:.84rem;min-height:46px}.mbar .e{min-height:46px}
 }
 @media (prefers-reduced-motion:reduce){.mbar,.helper.open{transition:none;animation:none}}
+
+/* Side-scrolling rows must never scroll up and down themselves. A row with overflow-x:auto also gets overflow-y:auto,
+   so anything a few pixels too tall inside it (cards waiting to fade in sit 28px low) catches the page scroll. */
+.svcs.swipe,.pcards.swipe,.gal-tools .chips,.mnav .tiles,.dash aside{overflow-y:hidden}
+.js .svcs.swipe .rv,.js .pcards.swipe .rv{transform:none}
+/* the paper texture blends over whole sections, which is heavy work for a phone and hardly visible there */
+.grain::after{display:none}
