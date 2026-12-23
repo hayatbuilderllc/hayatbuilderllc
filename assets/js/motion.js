@@ -20,23 +20,6 @@
     });
   }
 
-  /* ---- smooth page leave ---- */
-  if (!reduce) {
-    addEventListener('pageshow', e => { if (e.persisted) root.classList.remove('leaving'); });
-    document.addEventListener('click', e => {
-      const a = e.target.closest('a[href]');
-      if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (a.target && a.target !== '_self') return;
-      if (a.hasAttribute('download')) return;
-      const u = new URL(a.href, location.href);
-      if (u.origin !== location.origin || !/^https?:$/.test(u.protocol)) return;
-      if (u.pathname === location.pathname && u.search === location.search) return;
-      e.preventDefault();
-      root.classList.add('leaving');
-      setTimeout(() => { location.href = u.href; }, 240);
-    });
-  }
-
   /* ---- header: hide on scroll down, show on scroll up ---- */
   const hdr = $('#hdr');
   if (hdr && !reduce) {
@@ -103,23 +86,69 @@
     if (sibs.length > 1 && i > 0) el.style.transitionDelay = Math.min(i, 6) * 0.08 + 's';
   });
 
-  /* ---- mobile action bar (call + estimate) ---- */
+  /* ---- under construction / finished slider ---- */
+  $$('[data-cmp]').forEach(c => {
+    const r = $('input', c), set = v => c.style.setProperty('--x', v + '%');
+    let raf = 0, touched = false;
+    const stop = () => { touched = true; cancelAnimationFrame(raf); };
+    r.addEventListener('input', () => { stop(); set(r.value); });
+    r.addEventListener('pointerdown', stop); r.addEventListener('keydown', stop);
+    if (reduce || !('IntersectionObserver' in window)) return;
+    // one sweep when it first comes into view, to show that it moves
+    set(88); r.value = 88;
+    const io = new IntersectionObserver(es => {
+      if (!es[0].isIntersecting) return;
+      io.disconnect(); if (touched) return;
+      const t0 = performance.now(), D = 1900;
+      const step = t => {
+        const p = Math.min(1, Math.max(0, (t - t0) / D)), e = p < .5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2;
+        const v = 88 - 50 * e; set(v); r.value = v;
+        if (p < 1 && !touched) raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }, { threshold: .45 });
+    io.observe(c);
+  });
+
+  /* ---- service row: position marker on phones ---- */
+  $$('.svcs.swipe').forEach(row => {
+    const hint = row.nextElementSibling; if (!hint) return;
+    row.addEventListener('scroll', () => hint.style.setProperty('--sx', row.scrollLeft / Math.max(1, row.scrollWidth - row.clientWidth)), { passive: true });
+  });
+
+  /* ---- floating buttons step aside while a form is on a small screen ---- */
+  const forms = $$('form');
+  let formIn = false;
+  if (forms.length && 'IntersectionObserver' in window) {
+    const seen = new Set();
+    const io = new IntersectionObserver(es => {
+      es.forEach(e => e.isIntersecting ? seen.add(e.target) : seen.delete(e.target));
+      formIn = seen.size > 0; document.body.classList.toggle('form-on', formIn); upd();
+    }, { rootMargin: '-10% 0px -10% 0px' });
+    forms.forEach(f => io.observe(f));
+  }
+
+  /* ---- mobile action bar (call, WhatsApp, estimate) ---- */
   const skip = /(free-estimate|book-consultation|contact|client-|admin|404)/.test(location.pathname);
   const call = $('.hdr .call');
+  let upd = () => {};
   if (!skip && call) {
-    const R = window.HB_ROOT || '';
+    const R = window.HB_ROOT || '', num = (window.HB_CONFIG || {}).whatsapp;
+    const ic = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
     const bar = document.createElement('div');
     bar.className = 'mbar'; bar.setAttribute('role', 'region'); bar.setAttribute('aria-label', 'Quick actions');
-    bar.innerHTML = `<a class="c" href="${call.getAttribute('href')}">Call us</a><a class="e" href="${R}free-estimate.html">Get a Free Estimate</a>`;
-    document.body.appendChild(bar);
+    bar.innerHTML = `<a class="c" href="${call.getAttribute('href')}" data-track="phone_click">${$('svg', call).outerHTML}Call</a>
+      <a class="w" href="https://wa.me/${num}?text=${encodeURIComponent('Hello Hayat Builder, I would like to talk about a project.')}" target="_blank" rel="noopener" data-track="whatsapp_click">${ic('<path d="M3.5 20.5l1.3-4.3a8.5 8.5 0 1 1 3.2 3.1z"/><path d="M8.500 11.500h7"/>')}WhatsApp</a>
+      <a class="e" href="${$('#quote') ? '#quote' : R + 'free-estimate'}">Free Estimate</a>`;
+    document.body.appendChild(bar); document.body.classList.add('has-bar');
     const ftr = $('.ftr');
     let footerIn = false;
-    if (ftr && 'IntersectionObserver' in window) new IntersectionObserver(es => { footerIn = es[0].isIntersecting; upd(); }).observe(ftr);
-    const upd = () => {
-      const on = scrollY > 360 && !footerIn;
-      bar.classList.toggle('show', on); document.body.classList.toggle('mbar-on', on && matchMedia('(max-width:820px)').matches);
+    upd = () => {
+      const on = scrollY > 360 && !footerIn && !formIn;
+      bar.classList.toggle('show', on); document.body.classList.toggle('mbar-on', on);
     };
-    addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd); upd();
+    if (ftr && 'IntersectionObserver' in window) new IntersectionObserver(es => { footerIn = es[0].isIntersecting; upd(); }).observe(ftr);
+    addEventListener('scroll', upd, { passive: true }); upd();
   }
 
   /* ---- small toast for copy actions ---- */

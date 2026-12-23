@@ -13,12 +13,14 @@ assets/css/site.css     design system (colours, type, components, motion, reduce
 assets/js/config.js     public settings: form endpoint, Supabase public keys, analytics IDs, hours, reviews
 assets/js/main.js       navigation, mega menu, mobile menu, reveals, gallery + lightbox, helper, consent
 assets/css/motion.css  motion + UX layer: page transitions, card spotlight, mobile action bar, form polish
-assets/js/motion.js     motion + UX behaviour (no dependencies, disabled for reduced-motion)
-assets/js/home.js       Blueprint-to-Reality (GSAP ScrollTrigger) + 3D house explorer (Three.js, lazy)
+assets/js/motion.js     motion + UX behaviour: photo slider, mobile action bar (no dependencies, disabled for reduced-motion)
+assets/js/home.js       Blueprint-to-Reality (plain JS) + 3D house explorer (Three.js, lazy)
 assets/js/forms.js      estimate builder, consultation booking, quick contact
 assets/js/nj-places.js  generated list of real US ZIP codes and New Jersey towns
 assets/js/portal.js     client login / dashboard / admin (Supabase when configured)
-assets/img/             original Hayat Builder logo and project photos (JPG + WebP)
+assets/img/             logo and project photos; the -400/-800/-1200 AVIF and WebP files are generated
+assets/fonts/           Manrope and Cormorant Garamond, self-hosted (both SIL Open Font License)
+_build/images.py        makes the small photo versions; run it after adding a JPG to assets/img
 _build/content.py       ALL company facts, services, projects, FAQs, articles (edit here)
 _build/build.py         page templates; run to regenerate every .html, sitemap.xml and robots.txt
 api/enquiries.js        Vercel function: stores forms in Supabase, uploads files, emails via Resend
@@ -62,7 +64,7 @@ Never put an `admin.html` in the site root (`.vercelignore` blocks it as a safeg
 5. Test every form end to end (stored row, company email, customer email) before launch.
 
 ## Honest-by-default behaviour
-- Without a form endpoint, forms never claim success: they give a reference and offer email / WhatsApp / copy.
+- Forms open WhatsApp with the details filled in; the visitor presses send there, so the page never claims delivery. Email and copy are offered as well.
 - Without Supabase, login says the portal is not connected; dashboards show a labelled sample-data preview.
 - The "Questions?" helper is pre-written answers, labelled as not AI. No AI key is configured.
 - Analytics load only when an ID is set and the visitor accepts the consent banner; leads are tracked only on a real successful submission.
