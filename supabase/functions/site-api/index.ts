@@ -72,8 +72,11 @@ const actions: Record<string, (b: any, environment: string) => Promise<unknown>>
   async update({ table, id, status, notes }, environment) {
     const patch = { ...(status === undefined ? {} : { status }), ...(notes === undefined ? {} : { notes }) };
     try {
-      const { data } = await call(`/rest/v1/${table}?id=eq.${q(id)}&environment=eq.${q(environment)}`, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify(patch) });
-      if (!data.length) throw new Refused(404, 'missing');
+      const save = async (filter: string, body: object) =>
+        (await call(`/rest/v1/${table}?id=eq.${q(id)}&environment=eq.${q(environment)}${filter}`, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify(body) })).data.length;
+      // A new status also has to reach the Google Sheet, if this row is already in it.
+      const saved = (status !== undefined && await save('&sheet_state=eq.synced', { ...patch, sheet_state: 'changed' })) || await save('', patch);
+      if (!saved) throw new Refused(404, 'missing');
       return { ok: true };
     } catch (e) {
       if ((e as any).code === '23P01') throw new Refused(409, 'taken'); // two confirmed bookings may not overlap
@@ -88,6 +91,22 @@ const actions: Record<string, (b: any, environment: string) => Promise<unknown>>
     if (!row.files.length) return { files: [] };
     const { data } = await call(`/storage/v1/object/sign/${BUCKET}`, { method: 'POST', body: JSON.stringify({ expiresIn: 600, paths: row.files.map((f: any) => f.path) }) });
     return { files: row.files.map((f: any, i: number) => ({ name: f.name, url: data[i]?.signedURL ? `${URL_}/storage/v1${data[i].signedURL}` : null })) };
+  },
+
+  // ----- Google Sheet (api/_sheet.js) -----
+  // sent: rows that are now in the sheet, unless they changed meanwhile. contacted: statuses the owner changed in the sheet.
+  async sheet_done({ sent = [], contacted = [] }, environment) {
+    const patch = (table: string, filter: string, body: object) =>
+      call(`/rest/v1/${table}?environment=eq.${q(environment)}&${filter}`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: JSON.stringify(body) });
+    for (const r of sent) if (TABLES.includes(r.table)) await patch(r.table, `id=eq.${q(r.id)}&updated_at=eq.${q(r.updated_at)}`, { sheet_state: 'synced' });
+    for (const r of contacted) await patch('enquiries', `id=eq.${q(r.id)}&status=eq.${q(r.from)}&sheet_state=eq.synced`, { status: r.to });
+    return { ok: true };
+  },
+
+  // A different sheet was connected, so every row has to be sent again.
+  async sheet_reset(_, environment) {
+    for (const t of TABLES) await call(`/rest/v1/${t}?environment=eq.${q(environment)}&sheet_state=in.(changed,synced)`, { method: 'PATCH', headers: { prefer: 'return=minimal' }, body: '{"sheet_state":"new"}' });
+    return { ok: true };
   },
 
   // ----- website editor: one draft and a history of published versions for each environment -----

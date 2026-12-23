@@ -8,6 +8,7 @@
     "api/admin.js": { "includeFiles": "api/_admin.html" },
     "api/enquiries.js": { "includeFiles": "{api/_content.json,assets/js/{hours,nj-places}.js}" },
     "api/admin-content.js": { "includeFiles": "api/_content.json" },
+    "api/admin-sheet.js": { "includeFiles": "api/_lead-sheet.gs" },
     "api/site_preview.py": { "includeFiles": "{_build,assets}/**" }
   },
   "crons": [{ "path": "/api/backup", "schedule": "0 8 * * *" }],

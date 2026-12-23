@@ -67,7 +67,7 @@
   if (tabs.length) {
     const show = id => { tabs.forEach(t => t.classList.toggle('cur', t.dataset.tab === id)); $$('[data-panel]').forEach(p => p.hidden = p.dataset.panel !== id); };
     tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.tab)));
-    $$('[data-goto]').forEach(b => b.addEventListener('click', () => { show(b.dataset.goto); $('#p-cur').focus(); }));
+    $$('[data-goto]').forEach(b => b.addEventListener('click', () => { show(b.dataset.goto); if (b.dataset.goto === 'password') $('#p-cur').focus(); }));
 
     // Result of a password change (api/admin-password.js sends the browser back with ?password=...).
     const result = new URLSearchParams(location.search).get('password');
@@ -184,5 +184,6 @@
       }
     };
     load();
+    addEventListener('hb-leads', load); // the Google Sheet changed a status (sheet.js)
   }
 })();
