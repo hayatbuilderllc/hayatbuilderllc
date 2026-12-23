@@ -1,8 +1,0 @@
-User-agent: *
-Allow: /
-Disallow: /admin
-Disallow: /api/
-Disallow: /client-dashboard
-Disallow: /client-login
-
-Sitemap: https://www.njhomerenovation.com/sitemap.xml

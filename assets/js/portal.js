@@ -25,7 +25,7 @@
       e.preventDefault();
       const email = $('#l-email').value.trim(), pass = $('#l-pass').value;
       if (!email || !pass) { out.innerHTML = '<div class="status bad" role="alert">Enter your email and password.</div>'; return; }
-      if (!live) { out.innerHTML = '<div class="status bad" role="alert">Sign-in is not available yet because the client portal has not been connected. Please call (732) 642-9879 for project updates.</div>'; return; }
+      if (!live) { out.innerHTML = `<div class="status bad" role="alert">Sign-in is not available yet because the client portal has not been connected. Please call ${C.phone} for project updates.</div>`; return; }
       out.innerHTML = '<div class="status">Signing in…</div>';
       try {
         const c = await client(); const { error } = await c.auth.signInWithPassword({ email, password: pass });

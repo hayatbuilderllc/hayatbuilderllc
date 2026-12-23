@@ -132,24 +132,11 @@
     apply();
   }
 
-  /* ---------- before / after (only from config, never invented) ---------- */
-  const slot = $('[data-compare-slot]');
-  if (slot && (C.beforeAfter || []).length) {
-    slot.innerHTML = C.beforeAfter.map((b, i) => `<figure style="margin:0 0 24px"><div class="cmp" style="--x:50%">
-      <img src="${R + esc(b.before)}" alt="Before: ${esc(b.alt || b.title)}"><img class="after" src="${R + esc(b.after)}" alt="After: ${esc(b.alt || b.title)}">
-      <span class="lbl b">Before</span><span class="lbl a">After</span><span class="handle" aria-hidden="true"></span>
-      <input type="range" min="0" max="100" value="50" aria-label="Compare before and after for ${esc(b.title)}" id="cmp${i}"></div>
-      <figcaption class="muted" style="margin-top:8px">${esc(b.title)} <button class="link" type="button" data-fs style="background:none;border:0;border-bottom:1px solid var(--gold);cursor:pointer;color:inherit">Full screen</button></figcaption></figure>`).join('');
-    $$('.cmp', slot).forEach(c => { const r = $('input', c); r.addEventListener('input', () => c.style.setProperty('--x', r.value + '%')); });
-    $$('[data-fs]', slot).forEach(b => b.addEventListener('click', () => { const c = b.closest('figure').querySelector('.cmp'); c.requestFullscreen?.().catch(() => {}); }));
-  }
-
-  /* ---------- testimonials (only genuine, from config) ---------- */
-  const tw = $('[data-testimonials]');
-  if (tw && (C.testimonials || []).length) {
-    tw.className = 'posts';
-    tw.innerHTML = C.testimonials.map(t => `<blockquote class="post" style="margin:0">${t.rating ? `<span class="meta" aria-label="${+t.rating} out of 5">${'★'.repeat(+t.rating)}</span>` : ''}<p style="font:500 1.35rem/1.4 var(--serif);color:var(--ink)">“${esc(t.text)}”</p><footer><b>${esc(t.name)}</b>${t.location ? ', ' + esc(t.location) : ''}${t.project ? `<br><small class="muted">${esc(t.project)}</small>` : ''}</footer></blockquote>`).join('');
-  }
+  /* ---------- before / after sliders ---------- */
+  $$('[data-compare-slot] .cmp').forEach(c => {
+    const r = $('input', c); r.addEventListener('input', () => c.style.setProperty('--x', r.value + '%'));
+    $('[data-fs]', c.closest('figure')).addEventListener('click', () => { c.requestFullscreen?.().catch(() => {}); });
+  });
 
   /* ---------- ZIP codes and towns (data: nj-places.js, loaded only on pages that need it) ---------- */
   // 'format' not five digits, 'invalid' no such ZIP code, 'nj' New Jersey, 'outside' real but another state
@@ -215,18 +202,18 @@
     const log = $('.log', hp), qs = $('.qs', hp);
     const QA = [
       ['What services do you offer?', `New house construction, extensions, concrete driveways, sidewalk installation, and renovations & additions, for residential and commercial properties. <a href="${R}services">See all services</a>.`],
-      ['Do you give free estimates?', `Yes, estimates are free and no-obligation. <a href="${R}free-estimate">Start the estimate builder</a> or call <a href="tel:+17326429879">(732) 642-9879</a>.`],
+      ['Do you give free estimates?', `Yes, estimates are free and no-obligation. <a href="${R}free-estimate">Start the estimate builder</a> or call <a href="tel:${C.tel}">${C.phone}</a>.`],
       ['How much will my project cost?', `Every project is different, so we don't publish prices. Request a free estimate and the team will assess your project. Any estimate is non-binding until a professional assessment.`],
       ['Where do you work?', `Hayat Builder serves New Jersey. <a href="${R}service-areas">Check your location</a>.`],
-      ['Are you licensed and insured?', 'Yes. Hayat Builder LLC is licensed and insured and displays NJ License #13VH13817900.'],
+      ['Are you licensed and insured?', `Yes. Hayat Builder LLC is licensed and insured and displays NJ License #${C.license}.`],
       ['Can I book a consultation?', `Yes. <a href="${R}book-consultation">Request a consultation time</a> (Eastern Time). The team confirms every appointment.`],
-      ['Structural or engineering question', 'Structural questions need a qualified professional to look at your property. Please call (732) 642-9879 or request a consultation; we can\'t give structural advice here.'],
-      ['Talk to a person', 'Call <a href="tel:+17326429879">(732) 642-9879</a> or email <a href="mailto:info@hayatbuilderllc.com">info@hayatbuilderllc.com</a>.'],
+      ['Structural or engineering question', `Structural questions need a qualified professional to look at your property. Please call ${C.phone} or request a consultation; we can't give structural advice here.`],
+      ['Talk to a person', `Call <a href="tel:${C.tel}">${C.phone}</a> or email <a href="mailto:${esc(C.email)}">${esc(C.email)}</a>.`],
     ];
     const say = (h, me) => { const d = document.createElement('div'); d.className = 'msg' + (me ? ' me' : ''); if (me) d.textContent = h; else d.innerHTML = h; log.append(d); log.scrollTop = log.scrollHeight; };
     qs.innerHTML = QA.map((q, i) => `<button type="button" data-q="${i}">${esc(q[0])}</button>`).join('');
     qs.addEventListener('click', e => { const b = e.target.closest('[data-q]'); if (!b) return; const [q, a] = QA[+b.dataset.q]; say(q, true); say(a); });
-    say('Hello! Choose a question below for a quick answer, or call (732) 642-9879 to talk to the team.');
+    say(`Hello! Choose a question below for a quick answer, or call ${C.phone} to talk to the team.`);
     const set = o => { hp.classList.toggle('open', o); hb.setAttribute('aria-expanded', o); if (o) $('button', qs).focus(); };
     hb.addEventListener('click', () => set(!hp.classList.contains('open')));
     $('header button', hp).addEventListener('click', () => { set(false); hb.focus(); });

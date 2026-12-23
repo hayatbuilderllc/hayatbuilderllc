@@ -6,9 +6,10 @@ import { readFileSync } from 'node:fs';
 import { db, json } from './_db.js';
 import { crossSite } from './_session.js';
 
-// The same settings and rules the pages use, so a request is checked against what the visitor was shown.
+// The same rules the pages use, so a request is checked against what the visitor was shown.
 const site = {};
-for (const f of ['config', 'hours', 'nj-places']) new Function('window', readFileSync(new URL(`../assets/js/${f}.js`, import.meta.url), 'utf8'))(site);
+for (const f of ['hours', 'nj-places']) new Function('window', readFileSync(new URL(`../assets/js/${f}.js`, import.meta.url), 'utf8'))(site);
+const DEFAULT_HOURS = JSON.parse(readFileSync(new URL('./_content.json', import.meta.url), 'utf8')).sections.find(s => s.key === 'hours').fields;
 const usZips = Buffer.from(site.HB_PLACES.bits, 'base64');
 const realZip = v => /^\d{5}$/.test(v) && (v in site.HB_PLACES.zips || !!(usZips[v >> 3] >> (v & 7) & 1));
 
@@ -19,7 +20,18 @@ const CONSULTATIONS = ['On-site visit', 'Phone call', 'Video call'];
 class Invalid extends Error {}
 const need = (ok, message) => { if (!ok) throw new Invalid(message); };
 
-export function readRequest(input, now = new Date()) {
+// The hours the owner published in the website editor, on top of the starting ones. Kept for a minute.
+let hoursKept = null;
+const consultationHours = async () => {
+  if (hoursKept?.until > Date.now()) return hoursKept.value;
+  const { hours } = await db('content_hours');
+  const value = { ...Object.fromEntries(DEFAULT_HOURS.map(f => [f.key, f.default])), ...hours };
+  for (const k of ['slotMinutes', 'leadDays', 'horizonDays']) value[k] = Number(value[k]);
+  hoursKept = { value, until: Date.now() + 60e3 };
+  return value;
+};
+
+export function readRequest(input, settings, now = new Date()) {
   need(input && typeof input === 'object' && !Array.isArray(input), 'Invalid request');
   const text = (name, max, required) => {
     const v = input[name] ?? '';
@@ -43,7 +55,7 @@ export function readRequest(input, now = new Date()) {
   if (kind === 'booking') {
     const day = text('date', 10, true), minutes = Number(input.minutes);
     const date = new Date(`${/^\d{4}-\d{2}-\d{2}$/.test(day) ? day : ''}T00:00:00Z`);
-    const hours = site.HB_HOURS(site.HB_CONFIG.consultationHours, now);
+    const hours = site.HB_HOURS(settings, now);
     need(!isNaN(date) && hours.iso(date) === day && hours.open(date) && hours.slots(date).includes(minutes), 'That time is not available');
     const starts = hours.moment(date, minutes);
     row.consultation_type = text('type', 100, true);
@@ -70,7 +82,7 @@ export async function POST(request) {
   } catch { return json(400, { error: 'Invalid request' }); }
 
   try {
-    const data = readRequest(input);
+    const data = readRequest(input, String(input?.reference).startsWith('HB-BKG') ? await consultationHours() : null);
     // A keyed fingerprint of the address, only for limiting repeated requests. The address itself is not kept.
     const address = request.headers.get('x-forwarded-for')?.split(',')[0].trim() || 'unknown';
     data.row.ip_hash = createHmac('sha256', process.env.SITE_API_KEY || '').update(address).digest('hex');
@@ -79,7 +91,7 @@ export async function POST(request) {
   } catch (err) {
     if (err instanceof Invalid) return json(422, { error: err.message });
     if (err.code === 'taken') return json(409, { error: 'That time was just taken' });
-    if (err.code === 'busy') return json(429, { error: 'Too many requests. Please call (732) 642-9879.' });
+    if (err.code === 'busy') return json(429, { error: 'Too many requests. Please call us.' });
     console.error(err.message); // never the visitor's details
     return json(502, { error: 'Could not save your request' });
   }

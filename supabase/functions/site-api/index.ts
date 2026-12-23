@@ -1,4 +1,4 @@
-// The only door to the enquiries database. Called by the website's server functions (api/_db.js), never by a browser.
+// The only door to the database: enquiries, bookings and the website editor's content. Called by the website's server functions (api/_db.js), never by a browser.
 // Every call must carry SITE_API_KEY, whose SHA-256 is stored in site_keys, so verify_jwt is off for this function.
 const URL_ = Deno.env.get('SUPABASE_URL')!;
 const KEY = JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
@@ -88,6 +88,54 @@ const actions: Record<string, (b: any, environment: string) => Promise<unknown>>
     if (!row.files.length) return { files: [] };
     const { data } = await call(`/storage/v1/object/sign/${BUCKET}`, { method: 'POST', body: JSON.stringify({ expiresIn: 600, paths: row.files.map((f: any) => f.path) }) });
     return { files: row.files.map((f: any, i: number) => ({ name: f.name, url: data[i]?.signedURL ? `${URL_}/storage/v1${data[i].signedURL}` : null })) };
+  },
+
+  // ----- website editor: one draft and a history of published versions for each environment -----
+  async content_state(_, environment) {
+    const where = `environment=eq.${q(environment)}`;
+    const [draft, versions] = await Promise.all([
+      call(`/rest/v1/site_drafts?${where}&select=content,rev,updated_at`), call(`/rest/v1/site_versions?${where}&select=id,created_at&order=created_at.desc&limit=30`)]);
+    return { draft: draft.data[0] || null, versions: versions.data };
+  },
+
+  // The version the public website is built from.
+  async content_live(_, environment) {
+    const row = (await call(`/rest/v1/site_versions?environment=eq.${q(environment)}&select=id,content&order=created_at.desc&limit=1`)).data[0];
+    return row || { id: null, content: null };
+  },
+
+  async content_hours(_, environment) {
+    const row = (await call(`/rest/v1/site_versions?environment=eq.${q(environment)}&select=hours:content->hours&order=created_at.desc&limit=1`)).data[0];
+    return { hours: row?.hours || null };
+  },
+
+  async content_version({ id }, environment) {
+    const row = (await call(`/rest/v1/site_versions?environment=eq.${q(environment)}&id=eq.${q(id)}&select=content`)).data[0];
+    if (!row) throw new Refused(404, 'missing');
+    return row;
+  },
+
+  // rev is the draft the browser started from: saving over a newer one from another phone or computer is refused.
+  async content_save({ content, rev }, environment) {
+    if (!rev) {
+      try { await call('/rest/v1/site_drafts', { method: 'POST', headers: { prefer: 'return=minimal' }, body: JSON.stringify({ environment, content, rev: 1 }) }); }
+      catch (e) { if ((e as any).code === '23505') throw new Refused(409, 'conflict'); throw e; }
+      return { rev: 1 };
+    }
+    const { data } = await call(`/rest/v1/site_drafts?environment=eq.${q(environment)}&rev=eq.${Number(rev)}`, { method: 'PATCH', headers: { prefer: 'return=representation' }, body: JSON.stringify({ content, rev: Number(rev) + 1 }) });
+    if (!data.length) throw new Refused(409, 'conflict');
+    return { rev: data[0].rev };
+  },
+
+  async content_publish({ content }, environment) {
+    const { data } = await call('/rest/v1/site_versions', { method: 'POST', headers: { prefer: 'return=representation' }, body: JSON.stringify({ environment, content }) });
+    return { id: data[0].id, created_at: data[0].created_at };
+  },
+
+  // One-time links for the files of one new photo.
+  async photo_links({ names }) {
+    if (!Array.isArray(names) || names.length > 6 || !names.every(n => /^u_[0-9a-f]{16}(-\d{2,4}\.(webp|jpg)|\.jpg)$/.test(n))) throw new Refused(400, 'invalid');
+    return { links: await Promise.all(names.map(async n => URL_ + '/storage/v1' + (await call(`/storage/v1/object/upload/sign/site-photos/${n}`, { method: 'POST', body: '{}' })).data.url)) };
   },
 
   async remove({ table, id }, environment) {

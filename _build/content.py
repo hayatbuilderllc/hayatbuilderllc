@@ -1,4 +1,5 @@
 # Single source of truth for company facts and page content.
+# These are the starting values: what the owner publishes from the admin panel (see schema.py) goes on top.
 # Only facts from the original site / company brief live here. Anything not yet
 # confirmed by Hayat Builder is marked PENDING and rendered as such.
 
@@ -241,3 +242,16 @@ POSTS = [
         ],
     },
 ]
+
+# Consultation hours. All times are Eastern Time on a 24-hour clock: [opening, closing], or None when closed. 9.5 means 9:30.
+HOURS = {
+    "week": {"sunday": None, "monday": [9, 17], "tuesday": [9, 17], "wednesday": [9, 17], "thursday": [9, 17], "friday": [9, 17], "saturday": [9, 17]},
+    "slotMinutes": 60,   # length of one appointment
+    "leadDays": 1,       # earliest booking: 1 = tomorrow
+    "horizonDays": 60,   # latest booking, in days from today
+    "holidays": ["New Year's Day", "Memorial Day", "Independence Day", "Labor Day", "Thanksgiving", "Christmas Day"],
+    "closedDates": [],   # {"from": "2027-08-02", "to": "2027-08-06", "reason": "summer break"}
+}
+# Every holiday assets/js/hours.js knows.
+HOLIDAYS = ["New Year's Day", "Martin Luther King Jr. Day", "Presidents' Day", "Memorial Day", "Juneteenth", "Independence Day", "Labor Day",
+            "Columbus Day", "Veterans Day", "Thanksgiving", "Day after Thanksgiving", "Christmas Eve", "Christmas Day", "New Year's Eve"]

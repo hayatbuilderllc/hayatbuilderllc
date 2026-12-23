@@ -1,23 +1,32 @@
 {
+  "framework": null,
+  "buildCommand": "python3 _build/build.py",
+  "outputDirectory": "dist",
   "cleanUrls": true,
   "trailingSlash": false,
   "functions": {
     "api/admin.js": { "includeFiles": "api/_admin.html" },
-    "api/enquiries.js": { "includeFiles": "assets/js/{config,hours,nj-places}.js" }
+    "api/enquiries.js": { "includeFiles": "{api/_content.json,assets/js/{hours,nj-places}.js}" },
+    "api/admin-content.js": { "includeFiles": "api/_content.json" },
+    "api/site_preview.py": { "includeFiles": "{_build,assets}/**" }
   },
   "crons": [{ "path": "/api/backup", "schedule": "0 8 * * *" }],
-  "rewrites": [{ "source": "/admin", "destination": "/api/admin" }],
+  "rewrites": [
+    { "source": "/admin", "destination": "/api/admin" },
+    { "source": "/preview", "destination": "/api/site_preview?page=" },
+    { "source": "/preview/:page*", "destination": "/api/site_preview?page=:page*" }
+  ],
   "headers": [
     { "source": "/assets/((?!js/config\\.js).*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
     { "source": "/(.*)", "headers": [
-      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'sha256-8FsRBFBtMGL2EfR2CXOTHid4op2td8PQOv4WheidC54=' 'sha256-9YPnFawmlDowtbV1TWxqLExp0YUi9N8+/GPewIyAa54=' 'sha256-haghnOmDbhF2PExqQWWOKKBnLHR0FvlHdrQjUDDjl9o=' 'sha256-n39gH6qbVsJ8DDjYa2K7COw0gRoLh1r4Vo7C1lzvEj8=' 'sha256-tc75U/V49+hos1ZhKxx9aXaEzkvLoyyJJ2zA2MUkwPI=' 'sha256-vyjTAY22gXrYoUduOL1z2/JQ32gOpdFIqkpPUSvOR3c=' 'sha256-yCX7n9LwudVnRJvHMQjNmfS8eQRIedGmnKrD5YS/QFY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://xiqdfcmnftkczchhbknw.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests" },
+      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self' 'sha256-8FsRBFBtMGL2EfR2CXOTHid4op2td8PQOv4WheidC54=' 'sha256-9YPnFawmlDowtbV1TWxqLExp0YUi9N8+/GPewIyAa54=' 'sha256-haghnOmDbhF2PExqQWWOKKBnLHR0FvlHdrQjUDDjl9o=' 'sha256-n39gH6qbVsJ8DDjYa2K7COw0gRoLh1r4Vo7C1lzvEj8=' 'sha256-tc75U/V49+hos1ZhKxx9aXaEzkvLoyyJJ2zA2MUkwPI=' 'sha256-vyjTAY22gXrYoUduOL1z2/JQ32gOpdFIqkpPUSvOR3c=' 'sha256-yCX7n9LwudVnRJvHMQjNmfS8eQRIedGmnKrD5YS/QFY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://xiqdfcmnftkczchhbknw.supabase.co/storage/v1/object/public/site-photos/; connect-src 'self' https://xiqdfcmnftkczchhbknw.supabase.co; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests" },
       { "key": "Cross-Origin-Opener-Policy", "value": "same-origin-allow-popups" },
       { "key": "X-Content-Type-Options", "value": "nosniff" },
       { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
       { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
       { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" }
     ]},
-    { "source": "/(admin|admin-portal|client-dashboard|client-login)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
+    { "source": "/(admin|admin-portal|client-dashboard|client-login|preview.*)", "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }] }
   ],
   "redirects": [
     { "source": "/admin.html", "destination": "/admin", "permanent": false },
