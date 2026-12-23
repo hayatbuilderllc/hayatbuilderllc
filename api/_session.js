@@ -9,7 +9,9 @@ const scrypt = promisify(scryptCb);
 const COOKIE = '__Host-hb_admin';
 const HOURS = 8;
 const ATTRS = 'Path=/; HttpOnly; Secure; SameSite=Lax';
-const FILE = `admin/password-${process.env.VERCEL_ENV || 'development'}.json`; // previews never touch the live password
+// Previews never touch the live password, and each preview branch has its own, so one branch's test cannot lock out another's.
+const { VERCEL_ENV: ENV = 'development', VERCEL_GIT_COMMIT_REF: BRANCH = '' } = process.env;
+const FILE = `admin/password-${ENV === 'preview' ? `preview-${BRANCH.replace(/[^\w-]/g, '-')}` : ENV}.json`;
 
 const digest = s => createHash('sha256').update(String(s)).digest();
 const same = (a, b) => timingSafeEqual(digest(a), digest(b));
