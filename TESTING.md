@@ -23,6 +23,8 @@ Tested on a local static server with headless Chrome (Puppeteer) and Lighthouse 
 | Website editor (23 December 2026, phone size, real functions, in-memory database) | Locked with the starting password; edit, add a service, upload a photo, reorder, preview, publish, bring back an earlier version; unfinished entries and a wrong Vercel link are refused; edits from two devices do not overwrite each other; typed HTML shows as text; 40 random bad inputs build without errors |
 | Website editor on the Vercel preview (real database and photo storage) | Sign-in lock, draft save, photo upload, draft preview, publish, and the next build showing the published text and photo; the live site's content is untouched |
 | Google Sheet of leads (23 December 2026, real functions, real Postgres, Google's side imitated) | Locked when signed out; wrong link, wrong script and no access are explained; each form adds one row, never two; `=`, `+` and `-` stay text; status follows both ways; with Google down the visitor notices nothing and the row arrives later; a deleted sheet is made again with every lead |
+| Full check (23 December 2026) | Every page of the live site at desktop and phone size: no script errors, broken images, dead links or sideways scrolling. On a local copy with a real Postgres: 96 server checks (sign-in, forged sessions, forms, bookings, files, editor, wrong links) and every form plus the admin panel in a browser |
+| Sign-in limit | 20 sign-in tries at once from one address: at most 5 passwords are checked; works across server copies; with the database down the owner can still sign in |
 | Starting content | The built pages show the same as before the editor was added |
 
 ## Lighthouse (mobile emulation, local server)
